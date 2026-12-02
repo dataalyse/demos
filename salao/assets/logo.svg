@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 128" role="img" aria-label="Studio Aurora · Beleza e bem-estar">
+  <defs>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&amp;family=Plus+Jakarta+Sans:wght@600&amp;display=swap');</style>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5d0a9"/>
+      <stop offset=".5" stop-color="#e0849f"/>
+      <stop offset="1" stop-color="#a8325e"/>
+    </linearGradient>
+    <linearGradient id="ouro" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8863a"/>
+      <stop offset=".5" stop-color="#e2bd78"/>
+      <stop offset="1" stop-color="#b8863a"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="12" width="104" height="104" rx="30" fill="url(#tile)"/>
+  <g transform="translate(16 20) scale(1.375)" fill="#fff">
+    <circle cx="32" cy="27" r="14" fill-opacity=".22"/>
+    <path d="M32 44C24 46.5 14.5 46 7 40.5C14.5 35.5 24 37.5 32 44Z" fill-opacity=".55"/>
+    <path d="M32 44C40 46.5 49.5 46 57 40.5C49.5 35.5 40 37.5 32 44Z" fill-opacity=".55"/>
+    <path d="M32 44C23.5 41.5 16 34.5 14.5 24.5C23 25 30 32 32 44Z" fill-opacity=".8"/>
+    <path d="M32 44C40.5 41.5 48 34.5 49.5 24.5C41 25 34 32 32 44Z" fill-opacity=".8"/>
+    <path d="M32 12C39 19.5 40.5 31 32 44C23.5 31 25 19.5 32 12Z"/>
+    <path d="M50 7l1.2 3.6 3.6 1.2-3.6 1.2L50 16.6l-1.2-3.6-3.6-1.2 3.6-1.2z"/>
+  </g>
+  <text x="136" y="68" font-family="'Cormorant Garamond', Georgia, serif" font-size="46" font-weight="600" fill="#3a1428">Studio <tspan font-style="italic" fill="#a8325e">Aurora</tspan></text>
+  <rect x="138" y="84" width="40" height="1.5" fill="url(#ouro)"/>
+  <text x="188" y="90" font-family="'Plus Jakarta Sans', 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" letter-spacing="4.2" fill="#9a6a1c">BELEZA &amp; BEM-ESTAR</text>
+</svg>
