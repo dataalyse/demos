@@ -1,0 +1,6 @@
+COMO USAR (Claude Code no tablet, navegador ou computador)
+
+1. Abra o Claude Code no repositório dataalyse/demos, branch "datacel".
+2. Cole este pedido:
+
+Leia o arquivo datacel/Especificacao_Sistema_Datacel.md e construa o sistema dentro da pasta datacel, seguindo o documento e usando os arquivos dessa pasta (cópia do sistema Thainail) como base. Não altere as outras pastas do repositório. Use o PIN 0000 para todos os usuários. Ao final, rode o checklist da seção 15.
