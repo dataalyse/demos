@@ -1,96 +1,81 @@
-// Clientes: cadastro, valor por cliente, histórico e quem está sumindo
+// Clientes: cadastro, histórico de OS e compras, garantias ativas, aparelhos vendidos para a loja
 window.Pages = window.Pages || {};
 Pages.clientes = (function () {
   const { icon, $, $$ } = UI, e = F.esc;
-  let filtro = 'todas', busca = '';
-  const FILTROS = [['todas', 'Todas'], ['ativo', 'Frequentes'], ['manut', 'Manutenção vencendo'], ['sumido', 'Sumidas'], ['novo', 'Novas']];
+  let q = '', ordem = 'recentes';
 
-  function render(root, params) {
-    const H = DB.hoje();
-    const linhas = DB.S.clientes.map(c => ({ c, st: DB.statsCliente(c.id) }));
-    const manutIds = new Set(DB.manutencoes(4).map(x => x.c.id));
-    const conta = { todas: linhas.length, ativo: 0, manut: manutIds.size, sumido: 0, novo: 0 };
-    linhas.forEach(x => { if (x.st.situacao === 'ativo') conta.ativo++; if (['sumido', 'em_risco'].includes(x.st.situacao)) conta.sumido++; if (x.st.situacao === 'novo') conta.novo++; });
+  function render(root) {
+    const adm = DB.pode('custo');
+    const H = DB.hoje(), mes = H.slice(0, 7);
+    const novosMes = DB.S.clientes.filter(c => (c.criadoEm || '').slice(0, 7) === mes).length;
+    const comGar = DB.S.clientes.filter(c => DB.statsCliente(c.id).garantias.length).length;
     root.innerHTML = `
-      <div class="toolbar">
-        <div class="input-icon grow">${icon('search', 16)}<input class="input" id="busca" placeholder="Buscar por nome ou WhatsApp" value="${e(busca)}"></div>
-        <button class="btn primary" id="nova">${icon('plus', 16)} Nova cliente</button>
+      <div class="kpis k3">
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('users', 16)}</span>Clientes</div><div class="kpi-value">${DB.S.clientes.length}</div><div class="kpi-foot">${novosMes} novo(s) no mês</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('shield', 16)}</span>Com garantia ativa</div><div class="kpi-value">${comGar}</div><div class="kpi-foot">aparelho ou serviço</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">${icon('tool', 16)}</span>Com OS em aberto</div><div class="kpi-value">${new Set(DB.osAbertas().filter(o => o.clienteId).map(o => o.clienteId)).size}</div><div class="kpi-foot">aguardando serviço</div></div>
       </div>
-      <div class="chips mb">${FILTROS.map(([k, l]) => `<button class="chip ${filtro === k ? 'on' : ''}" data-f="${k}">${l}<span class="count">${conta[k]}</span></button>`).join('')}</div>
-      <div class="card"><div class="table-wrap"><table class="t cl-t"><thead><tr><th>Cliente</th><th class="hide-sm">WhatsApp</th><th class="r">Visitas</th><th class="hide-sm">Última visita</th><th class="r">Já gastou</th><th>Situação</th></tr></thead><tbody id="tb"></tbody></table></div></div>`;
-    const tb = $('#tb');
+      <div class="page-h">
+        <div class="input-icon grow">${icon('search', 16)}<input class="input" id="cl-q" placeholder="Nome, telefone ou CPF" value="${e(q)}" autocomplete="off"></div>
+        <select class="select" id="cl-ord" style="width:auto"><option value="recentes">Visita mais recente</option><option value="nome" ${ordem === 'nome' ? 'selected' : ''}>Nome (A–Z)</option>${adm ? `<option value="gasto" ${ordem === 'gasto' ? 'selected' : ''}>Quem mais gastou</option>` : ''}</select>
+        <button class="btn primary" id="cl-novo">${icon('plus', 16)} Novo cliente</button>
+      </div>
+      <div id="cl-lista"></div>`;
     const desenhar = () => {
-      const q = F.semAcento(busca.trim()), dg = busca.replace(/\D/g, '');
-      let l = linhas.filter(x => !q || F.semAcento(x.c.nome).includes(q) || (dg.length >= 3 && x.c.whatsapp.includes(dg)));
-      if (filtro === 'ativo') l = l.filter(x => x.st.situacao === 'ativo');
-      if (filtro === 'manut') l = l.filter(x => manutIds.has(x.c.id));
-      if (filtro === 'sumido') l = l.filter(x => ['sumido', 'em_risco'].includes(x.st.situacao));
-      if (filtro === 'novo') l = l.filter(x => x.st.situacao === 'novo');
-      l.sort((a, b) => b.st.total - a.st.total || a.c.nome.localeCompare(b.c.nome));
-      tb.innerHTML = l.length ? l.map(({ c, st }) => `<tr class="click" data-id="${c.id}">
-        <td><div class="row"><span class="avatar">${F.iniciais(c.nome)}</span><div><b>${e(c.nome)}</b><div class="sub show-sm">${F.whats(c.whatsapp)}</div></div></div></td>
-        <td class="hide-sm">${F.whats(c.whatsapp)}</td><td class="r">${st.visitas}</td>
-        <td class="hide-sm">${st.ultima ? F.data(st.ultima.data) + ` <span class="sub">(${st.sem} dias)</span>` : '—'}</td>
-        <td class="r strong">${F.moeda(st.total)}</td>
-        <td>${manutIds.has(c.id) ? UI.badge('vence_hoje', 'Manutenção') : UI.badge(st.situacao)}</td></tr>`).join('')
-        : `<tr><td colspan="6">${UI.empty('Nenhuma cliente encontrada.', 'users')}</td></tr>`;
-      $$('tr.click', tb).forEach(tr => tr.onclick = () => ficha(tr.dataset.id));
+      const t = F.semAcento(q.trim()), dg = q.replace(/\D/g, '');
+      let l = DB.S.clientes.filter(c => !t || F.semAcento(c.nome).includes(t) || (dg.length >= 3 && (c.telefone.includes(dg) || (c.cpfCnpj || '').includes(dg)))).map(c => ({ c, s: DB.statsCliente(c.id) }));
+      l.sort((a, b) => ordem === 'nome' ? a.c.nome.localeCompare(b.c.nome) : ordem === 'gasto' ? b.s.total - a.s.total : (b.s.ultima || '').localeCompare(a.s.ultima || ''));
+      $('#cl-lista').innerHTML = `<div class="card"><div class="table-wrap"><table class="t"><thead><tr><th>Cliente</th><th class="hide-sm">CPF</th><th class="r">OS</th><th class="hide-sm">Última visita</th><th>Garantias</th>${adm ? '<th class="r">Total gasto</th>' : ''}<th></th></tr></thead><tbody>
+        ${l.slice(0, 150).map(({ c, s }) => `<tr class="click" data-cl="${c.id}"><td><div class="row">${UI.avatar(c.nome, 'sm')}<div><b>${e(c.nome)}</b><div class="sub">${F.fone(c.telefone)}</div></div></div></td><td class="hide-sm small">${c.cpfCnpj ? F.doc(c.cpfCnpj) : '—'}</td><td class="r">${s.oss.length}${s.osAbertas ? ` <span class="badge tone-blue">${s.osAbertas} aberta</span>` : ''}</td><td class="hide-sm">${s.ultima ? F.data(s.ultima) : '—'}</td><td>${s.garantias.length ? `<span class="badge tone-green">${s.garantias.length} ativa(s)</span>` : '<span class="muted small">—</span>'}</td>${adm ? `<td class="r">${F.moeda(s.total)}</td>` : ''}<td class="r"><button class="btn sm wa" data-wa="${c.id}" aria-label="WhatsApp">${icon('message', 13)}</button></td></tr>`).join('') || `<tr><td colspan="7">${UI.empty('Nenhum cliente encontrado.', 'users')}</td></tr>`}
+        </tbody></table></div></div>`;
+      $$('[data-cl]', root).forEach(tr => tr.onclick = ev => { if (ev.target.closest('button')) return; ficha(tr.dataset.cl); });
+      $$('[data-wa]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); const c = DB.cliente(b.dataset.wa); UI.abrirWhats(UI.whatsLink(c.telefone, `Olá, ${F.primeiro(c.nome)}! Aqui é da ${DB.S.cfg.loja.nome}.`)); });
     };
     desenhar();
-    $('#busca').oninput = UI.debounce(ev => { busca = ev.target.value; desenhar(); }, 120);
-    $$('[data-f]', root).forEach(b => b.onclick = () => { filtro = b.dataset.f; App.refresh(); });
-    $('#nova').onclick = () => editar();
-    if (params.id) { history.replaceState(null, '', '#/clientes'); setTimeout(() => ficha(params.id), 40); }
+    $('#cl-q').oninput = UI.debounce(ev => { q = ev.target.value; desenhar(); }, 120);
+    $('#cl-ord').onchange = ev => { ordem = ev.target.value; desenhar(); };
+    $('#cl-novo').onclick = () => editar();
+  }
+
+  function editar(c, depois) {
+    UI.form({ title: c ? 'Editar cliente' : 'Novo cliente', cols: 3,
+      fields: [{ name: 'nome', label: 'Nome', value: c && c.nome, autofocus: true }, { name: 'telefone', label: 'WhatsApp', value: c ? F.fone(c.telefone) : '', placeholder: '(24) 99999-9999' }, { name: 'cpfCnpj', label: 'CPF / CNPJ', value: c ? F.doc(c.cpfCnpj) : '' },
+        { name: 'email', label: 'E-mail', type: 'email', value: c && c.email }, { name: 'nascimento', label: 'Nascimento', type: 'date', value: c && c.nascimento }, { name: 'endereco', label: 'Endereço', value: c && c.endereco },
+        { name: 'obs', label: 'Observações', type: 'textarea', value: c && c.obs, span: true }],
+      onSubmit: d => { const r = UI.run(() => DB.salvarCliente(Object.assign({ id: c && c.id }, d)), 'Cliente salvo.'); if (r) { if (App.atual && App.atual.id === 'clientes') App.refresh(); if (depois) depois(r); } return r; } });
   }
 
   function ficha(id) {
     const c = DB.cliente(id); if (!c) return;
-    const st = DB.statsCliente(id), h = DB.historico(id);
-    const m = UI.modal({
-      title: c.nome, sub: `Cliente desde ${F.data(c.criado_em)} · veio por ${{ link: 'link de agendamento', whatsapp: 'WhatsApp', instagram: 'Instagram', indicacao: 'indicação' }[c.origem] || c.origem}`, size: 'wide',
-      body: `<div class="stat-row">
-          <div class="stat"><div class="l">Já gastou</div><div class="v">${F.moeda(st.total)}</div></div>
-          <div class="stat"><div class="l">Visitas</div><div class="v">${st.visitas}</div></div>
-          <div class="stat"><div class="l">Valor médio</div><div class="v">${F.moeda(st.ticket)}</div></div>
-          <div class="stat"><div class="l">Sobrou pra você</div><div class="v">${F.moeda(st.lucro)}</div></div>
-          <div class="stat"><div class="l">Vem a cada</div><div class="v">${st.intervalo ? st.intervalo + ' dias' : '—'}</div></div>
+    UI.fecharTodos();
+    const s = DB.statsCliente(id), adm = DB.pode('custo'), tec = DB.U.perfil === 'tecnico', vend = DB.pode('vender');
+    const m = UI.modal({ title: c.nome, sub: `${F.fone(c.telefone)}${c.cpfCnpj ? ' · ' + F.doc(c.cpfCnpj) : ''} · cliente desde ${F.data(c.criadoEm)}`, size: 'wide',
+      body: `<div class="row wrap mb"><button class="btn wa" data-a="wa">${icon('message', 15)} WhatsApp</button><button class="btn" data-a="os">${icon('tool', 15)} Nova OS</button>${vend ? `<button class="btn" data-a="venda">${icon('cart', 15)} Nova venda</button>` : ''}<button class="btn ghost" data-a="edit">${icon('edit', 15)} Editar</button></div>
+        <div class="stat-row mb">
+          <div class="stat"><div class="l">Ordens de serviço</div><div class="v">${s.oss.length}</div></div>
+          <div class="stat"><div class="l">Compras</div><div class="v">${s.compras}</div></div>
+          ${adm ? `<div class="stat adm-only"><div class="l">Total gasto</div><div class="v">${F.moeda(s.total)}</div></div>` : ''}
+          <div class="stat"><div class="l">Vendeu para a loja</div><div class="v">${s.vendeuParaLoja}</div></div>
+          <div class="stat"><div class="l">Última visita</div><div class="v">${s.ultima ? F.data(s.ultima) : '—'}</div></div>
         </div>
-        <div class="cl-info mt">
-          <dl class="kv">
-            <dt>WhatsApp</dt><dd>${c.whatsapp ? F.whats(c.whatsapp) : '—'}</dd>
-            <dt>Aniversário</dt><dd>${c.aniversario ? F.data(c.aniversario).slice(0, 5) : '—'}</dd>
-            <dt>Instagram</dt><dd>${e(c.instagram || '—')}</dd>
-            <dt>Observações</dt><dd>${e(c.obs || '—')}</dd>
-          </dl>
-          <div class="cl-next">${st.futuro ? `<span class="muted small">Próximo horário</span><b>${F.dataLonga(st.futuro.data)} às ${st.futuro.hora}</b><span class="small">${e(DB.servico(st.futuro.servico_id).nome)}</span>`
-            : st.proxima ? `<span class="muted small">Manutenção ${st.proxima < DB.hoje() ? 'venceu' : 'prevista'}</span><b>${F.dataLonga(st.proxima)}</b><span class="small">Ainda sem horário marcado</span>` : `<span class="muted small">Sem horário marcado</span>`}</div>
-        </div>
-        <h4 class="mt" style="margin-bottom:8px">Histórico</h4>
-        <div class="table-wrap" style="max-height:280px;border:1px solid var(--border);border-radius:12px"><table class="t"><thead><tr><th>Data</th><th>Serviço</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>
-        ${h.length ? h.map(a => `<tr class="click" data-ag="${a.id}"><td>${F.data(a.data)} <span class="sub">${a.hora}</span></td><td>${e(DB.servico(a.servico_id).nome)}</td><td class="r">${F.moeda(a.status === 'concluido' ? a.total : a.preco)}</td><td>${UI.badge(a.status)}</td></tr>`).join('') : `<tr><td colspan="4" class="muted">Ainda sem atendimentos.</td></tr>`}
-        </tbody></table></div>`,
-      footer: `<button class="btn ghost danger left" data-x="excluir">${icon('trash', 15)}</button><button class="btn" data-x="editar">${icon('edit', 15)} Editar</button>
-        ${c.whatsapp ? `<button class="btn" data-x="whats">${icon('message', 15)} WhatsApp</button>` : ''}<button class="btn primary" data-x="agendar">${icon('plus', 15)} Agendar</button>`
+        ${c.obs ? `<div class="alert info mb">${icon('info', 15)}<div>${e(c.obs)}</div></div>` : ''}
+        ${s.garantias.length ? `<div class="sec-t">Garantias ativas</div><div class="list card mb">${s.garantias.map(g => `<div class="li click" data-g="${g.tipo}" data-ref="${g.ref}"><span class="li-ico tone-green">${icon('shield', 15)}</span><div class="li-main"><b>${g.tipo}: ${e(g.desc)}</b><span>até ${F.data(g.ate)} · faltam ${F.diasEntre(DB.hoje(), g.ate)} dia(s)</span></div>${icon('chevronRight', 15)}</div>`).join('')}</div>` : ''}
+        <div class="sec-t">Ordens de serviço</div>
+        <div class="card mb"><div class="list">${s.oss.slice().sort((a, b) => b.dt.localeCompare(a.dt)).map(o => `<div class="li click" data-os="${o.id}"><span class="li-ico tone-blue">${icon('tool', 15)}</span><div class="li-main"><b>OS #${o.num} · ${e(DB.descOS(o))}${o.garantiaDe ? ' <span class="tag-g">Garantia</span>' : ''}</b><span>${F.data(o.dt)} · ${e(o.defeitos.join(', ') || o.defeitoRelatado)}${tec ? '' : ' · ' + F.moeda(DB.valorOS(o))}</span></div>${UI.badge(o.status)}</div>`).join('') || UI.empty('Nenhuma OS.', 'tool')}</div></div>
+        ${tec ? '' : `<div class="sec-t">Compras</div>
+        <div class="card mb"><div class="list">${s.vendas.slice().sort((a, b) => b.dt.localeCompare(a.dt)).map(v => `<div class="li click" data-vd="${v.id}"><span class="li-ico tone-green">${icon('receipt', 15)}</span><div class="li-main"><b>Venda #${v.num} · ${F.data(v.dt)}</b><span>${e(v.itens.map(l => l.desc).join(', '))}</span></div><b>${F.moeda(v.total)}</b></div>`).join('') || UI.empty('Nenhuma compra.', 'receipt')}</div></div>`}
+        ${s.avs.length ? `<div class="sec-t">Aparelhos avaliados</div><div class="card"><div class="list">${s.avs.map(a => `<div class="li ${a.aparelhoId ? 'click' : ''}" ${a.aparelhoId ? `data-ap="${a.aparelhoId}"` : ''}><span class="li-ico tone-violet">${icon('swap', 15)}</span><div class="li-main"><b>${e(a.aparelho.modelo)} ${e(a.aparelho.armazenamento)} · ${a.tipo}</b><span>${F.data(a.dt)}${tec ? '' : ' · ' + F.moeda(a.valorFinal)}${a.motivoRecusa ? ' · ' + e(a.motivoRecusa) : ''}</span></div>${UI.badge(a.status)}</div>`).join('')}</div></div>` : ''}` });
+    $$('[data-os]', m.el).forEach(x => x.onclick = () => Pages.assistencia.ficha(x.dataset.os));
+    $$('[data-vd]', m.el).forEach(x => x.onclick = () => Pages.vender.verVenda(x.dataset.vd));
+    $$('[data-ap]', m.el).forEach(x => x.onclick = () => Pages.seminovos.ficha(x.dataset.ap));
+    $$('[data-g]', m.el).forEach(x => x.onclick = () => x.dataset.g === 'Aparelho' ? Pages.seminovos.ficha(x.dataset.ref) : Pages.assistencia.ficha(x.dataset.ref));
+    $$('[data-a]', m.el).forEach(b => b.onclick = () => {
+      const a = b.dataset.a;
+      if (a === 'wa') UI.abrirWhats(UI.whatsLink(c.telefone, `Olá, ${F.primeiro(c.nome)}! Aqui é da ${DB.S.cfg.loja.nome}.`));
+      else if (a === 'os') { m.close(); Pages.assistencia.nova({ clienteId: c.id }); }
+      else if (a === 'venda') { m.close(); App.go('vender', { cli: c.id }); }
+      else editar(c, () => ficha(c.id));
     });
-    const act = (k, fn) => { const b = $(`[data-x="${k}"]`, m.el); if (b) b.onclick = fn; };
-    act('editar', () => { m.close(); editar(c); });
-    act('whats', () => window.open(UI.whatsLink(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! `), '_blank'));
-    act('agendar', () => { m.close(); Pages.agenda.novo({ cliente_id: c.id }); });
-    act('excluir', async () => { if (await UI.confirmar(`Excluir ${e(c.nome)}?`, { ok: 'Excluir', danger: true }) && UI.run(() => DB.excluirCliente(c.id), 'Cliente excluída.')) { m.close(); App.refresh(); } });
-    $$('[data-ag]', m.el).forEach(tr => tr.onclick = () => Pages.agenda.abrir(tr.dataset.ag));
-  }
-
-  function editar(c) {
-    const fields = [
-      { name: 'nome', label: 'Nome', value: c ? c.nome : '', autofocus: true, span: true },
-      { name: 'whatsapp', label: 'WhatsApp', value: c ? F.whats(c.whatsapp) : '', placeholder: '(24) 99999-9999' },
-      { name: 'aniversario', label: 'Aniversário', type: 'date', value: c ? c.aniversario : '' },
-      { name: 'instagram', label: 'Instagram', value: c ? c.instagram : '', placeholder: '@' },
-      { name: 'origem', label: 'Como conheceu', type: 'select', value: c ? c.origem : 'instagram', options: [['instagram', 'Instagram'], ['indicacao', 'Indicação'], ['whatsapp', 'WhatsApp'], ['link', 'Link de agendamento']] },
-      { name: 'obs', label: 'Observações', type: 'textarea', value: c ? c.obs : '', span: true, placeholder: 'Formato preferido, cores, cuidados...' }
-    ];
-    UI.form({ title: c ? 'Editar cliente' : 'Nova cliente', fields,
-      onSubmit: d => { const r = UI.run(() => DB.salvarCliente(Object.assign({ id: c && c.id }, d)), c ? 'Cliente atualizada.' : 'Cliente cadastrada.'); if (r) { App.refresh(); setTimeout(() => ficha(r.id), 60); } return r; } });
   }
 
   return { title: 'Clientes', render, ficha, editar };

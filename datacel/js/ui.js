@@ -1,4 +1,4 @@
-// Componentes de interface: ícones, modal, toast, formulários rápidos, gráficos, exportação
+// Componentes de interface: ícones, logo, modal, toast, formulários, PIN do dono, padrão de desbloqueio, fotos, gráficos
 window.UI = (function () {
   const ICONS = {
     nail: '<path d="M9 3h6v5H9z"/><path d="M8 8h8l1 3v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8z"/><path d="M10 14h4"/>',
@@ -74,19 +74,27 @@ window.UI = (function () {
     scale: '<path d="M12 3v3M5 21h14l-2-10H7z"/><circle cx="12" cy="8" r="2"/><path d="M10 15h4"/>',
     cake: '<path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 0M12 11V7M12 4.5v.01"/>',
     coffee: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    phone2: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+    tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.8 1.8 0 0 0 2.6 2.6l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+    kanban: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    grid9: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    arrowLeft: '<path d="M19 12H5M11 18l-6-6 6-6"/>'
   };
   function icon(name, size = 18, cls = '') {
     return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
   }
-  // Marca: logo da Thai Nail Designer
-  function logoMarca(size = 44) { return `<img src="assets/logo-circulo.png" width="${size}" height="${size}" alt="Thai Nail Designer" style="border-radius:50%;display:block">`; }
-  // "Padaria Pão Dourado" com a última palavra em itálico
-  function nomeMarca(nome) {
-    const p = String(nome || '').trim().split(' ');
-    const ult = p.pop();
-    return (p.length ? F.esc(p.join(' ')) + ' ' : '') + `<em>${F.esc(ult)}</em>`;
+  // Logo da Datacel em texto, com um ícone simples de celular
+  function logoDatacel(size = 34, comTexto = false) {
+    const ic = `<span class="dc-ico" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" width="${Math.round(size * .62)}" height="${Math.round(size * .62)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.3h3"/><path d="M9.5 6.5h5" opacity=".55"/></svg></span>`;
+    return comTexto ? `<span class="dc-logo">${ic}<span class="dc-word">data<b>cel</b></span></span>` : ic;
   }
+  function avatar(nome, cls = '') { return `<span class="avatar ${cls}">${F.iniciais(nome) || F.esc(String(nome || '?')[0])}</span>`; }
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const e = F.esc;
@@ -142,6 +150,11 @@ window.UI = (function () {
   function fecharTodos() { pilha.slice().forEach(m => m.close()); }
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && pilha.length) { ev.preventDefault(); ev.stopPropagation(); topModal().close(); }
+    // Ctrl+Enter salva o formulário do modal do topo
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && pilha.length) {
+      const b = $('[data-submit]', topModal().el) || $('.modal-f .btn.primary:not(:disabled)', topModal().el);
+      if (b) { ev.preventDefault(); ev.stopPropagation(); b.click(); }
+    }
   }, true);
 
   function confirmar(msg, { title = 'Confirmar', ok = 'Confirmar', danger = false } = {}) {
@@ -204,31 +217,169 @@ window.UI = (function () {
 
   // ------------------------------------------------------------ badges
   const SIT = {
-    ok: ['OK', 'tone-green'], baixo: ['Baixo', 'tone-warn'], zerado: ['Zerado', 'tone-red'],
-    vencida: ['Vencida', 'tone-red'], vence_hoje: ['Vence hoje', 'tone-warn'], a_vencer: ['A vencer', 'tone-blue'],
-    paga: ['Paga', 'tone-green'], cancelada: ['Cancelada', 'tone-violet'], aberta: ['Aberta', 'tone-blue'],
-    vencido: ['Mais de 30 dias', 'tone-red'], vence_30_dias: ['Quase 30 dias', 'tone-warn'], vence_60_dias: ['Até 60 dias', 'tone-warn'],
-    finalizada: ['Finalizada', 'tone-green'], rascunho: ['Rascunho', 'tone-warn'], recebida: ['Recebida', 'tone-green'],
-    aberto: ['Aberto', 'tone-green'], fechado: ['Fechado', 'tone-violet'], bloqueado: ['Bloqueado', 'tone-red'],
-    // encomendas
-    pendente: ['A fazer', 'tone-blue'], em_producao: ['Em produção', 'tone-warn'], pronta: ['Pronta', 'tone-green'], entregue: ['Entregue', 'tone-violet'],
-    // sobras
-    reaproveitado: ['Reaproveitado', 'tone-green'], doacao: ['Doação', 'tone-blue'], descarte: ['Descarte', 'tone-red'],
-    // agenda
-    solicitado: ['Pedido pelo link', 'tone-warn'], recusado: ['Recusado', 'tone-violet'],
-    agendado: ['Agendado', 'tone-blue'], confirmado: ['Confirmado', 'tone-green'], em_atendimento: ['Em atendimento', 'tone-lime'],
-    concluido: ['Concluído', 'tone-violet'], faltou: ['Faltou', 'tone-red'], cancelado: ['Cancelado', 'tone-violet'],
-    // recorrência de clientes
-    novo: ['Novo', 'tone-blue'], ativo: ['Ativo', 'tone-green'], em_risco: ['Em risco', 'tone-warn'], sumido: ['Sumido', 'tone-red'],
-    // clube
-    ativa: ['Em dia', 'tone-green'], atrasada: ['Atrasada', 'tone-red'], a_vencer_mes: ['A vencer', 'tone-blue']
+    // OS
+    analise: ['Aguardando análise', 'tone-warn'], orcamento: ['Orçamento enviado', 'tone-blue'], aprovado: ['Aprovado', 'tone-cyan'], aguardando_peca: ['Aguardando peça', 'tone-violet'],
+    em_reparo: ['Em reparo', 'tone-cyan'], pronto: ['Pronto p/ retirada', 'tone-green'], entregue: ['Entregue', 'tone-gray'], recusado: ['Recusado', 'tone-red'],
+    urgente: ['Urgente', 'tone-red'], garantia: ['Garantia', 'tone-violet'], interna: ['OS interna', 'tone-gray'],
+    // aparelhos
+    em_revisao: ['Em revisão', 'tone-warn'], a_venda: ['À venda', 'tone-green'], reservado: ['Reservado', 'tone-blue'], vendido: ['Vendido', 'tone-gray'], devolvido: ['Devolvido', 'tone-red'],
+    // estoque
+    ok: ['OK', 'tone-green'], baixo: ['Abaixo do mínimo', 'tone-warn'], zerado: ['Zerado', 'tone-red'],
+    // contas / caixa / vendas / notas
+    vencida: ['Vencida', 'tone-red'], vence_hoje: ['Vence hoje', 'tone-warn'], a_vencer: ['A vencer', 'tone-blue'], paga: ['Paga', 'tone-green'],
+    cancelada: ['Cancelada', 'tone-red'], emitida: ['Emitida (simulação)', 'tone-green'], aberto_cx: ['Aberto', 'tone-green'], fechado: ['Fechado', 'tone-gray'],
+    // RMA
+    aberto: ['Aberto', 'tone-warn'], enviado: ['Enviado', 'tone-blue'], trocado: ['Trocado', 'tone-green'], reembolsado: ['Reembolsado', 'tone-cyan'], negado: ['Negado', 'tone-red'],
+    // avaliações
+    aceita: ['Aceita', 'tone-green'], recusada: ['Recusada', 'tone-red'], aberta: ['Aberta', 'tone-blue'], compra: ['Compra', 'tone-blue'], troca: ['Troca', 'tone-violet']
   };
   function badge(sit, txt) { const s = SIT[sit] || [sit, 'tone-blue']; return `<span class="badge ${s[1]}">${e(txt || s[0])}</span>`; }
-  const PERFIS = { admin: 'Administrador', caixa: 'Balcão / caixa', producao: 'Produção' };
-  const FORMA_ICON = { dinheiro: 'cash', pix: 'pix', cartao_debito: 'card', cartao_credito: 'card', fiado: 'book' };
-  const FORMA_COR = { pix: '#d98cbc', dinheiro: '#a8cfc4', cartao_debito: '#b9a6e3', cartao_credito: '#f0b9a0', fiado: '#ccc' };
-  const ORIGENS = { link: 'Link de encomenda', whatsapp: 'WhatsApp', telefone: 'Telefone', balcao: 'Balcão' };
-  const ORIGEM_ICON = { link: 'link', whatsapp: 'message', telefone: 'phone', balcao: 'store' };
+  const FORMA_ICON = { dinheiro: 'cash', pix: 'pix', debito: 'card', credito: 'card', parcelado: 'card' };
+  const FORMA_NOME = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito à vista', parcelado: 'Crédito parcelado' };
+
+  // ------------------------------------------------------------ PIN do dono (desconto acima do limite, cancelamento)
+  function pinDono(motivo) {
+    return new Promise(res => {
+      const m = modal({ title: 'Autorização do dono', sub: e(motivo || 'Esta ação precisa do PIN de um ADM.'), size: 'sm',
+        body: `<div class="pin-box">${icon('lock', 26)}<input class="input pin-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" aria-label="PIN do dono"><div class="hint">Peça para o Jefferson digitar o PIN dele. <span class="muted">Demonstração: PIN 0000</span></div></div>`,
+        footer: `<button class="btn" data-close>Cancelar</button><button class="btn primary" data-ok>Autorizar</button>`, onClose: v => res(v || null) });
+      const inp = $('input', m.el);
+      const ok = () => {
+        if (DB.pinDono(inp.value)) { const u = DB.S.usuarios.find(x => x.perfil === 'adm' && String(x.pin) === inp.value); m.close(u.id); }
+        else { toast('PIN do dono incorreto.', 'err'); inp.value = ''; inp.focus(); }
+      };
+      $('[data-ok]', m.el).onclick = ok;
+      inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
+      inp.addEventListener('input', () => { if (inp.value.length === 4) ok(); });
+    });
+  }
+
+  // ------------------------------------------------------------ grade 3×3 para desenhar o padrão de desbloqueio
+  function padrao(el, { value = '', onChange } = {}) {
+    let seq = value ? value.split('-').map(Number) : [];
+    let desenhando = false;
+    el.classList.add('pat');
+    const pos = n => [((n - 1) % 3) * 60 + 30, Math.floor((n - 1) / 3) * 60 + 30];
+    const draw = (cursor) => {
+      const pts = seq.map(pos);
+      el.innerHTML = `<svg viewBox="0 0 180 180" class="pat-svg" role="img" aria-label="Padrão de desbloqueio">
+        ${pts.length > 1 || (pts.length && cursor) ? `<polyline points="${pts.concat(cursor ? [cursor] : []).map(p => p.join(',')).join(' ')}" class="pat-line"/>` : ''}
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { const [x, y] = pos(n), i = seq.indexOf(n); return `<g data-n="${n}"><circle cx="${x}" cy="${y}" r="24" class="pat-hit"/><circle cx="${x}" cy="${y}" r="${i >= 0 ? 10 : 7}" class="pat-dot ${i >= 0 ? 'on' : ''}"/>${i === 0 ? `<circle cx="${x}" cy="${y}" r="17" class="pat-ring"/>` : ''}</g>`; }).join('')}
+      </svg>
+      <div class="pat-foot"><span>${seq.length ? 'Sequência: ' + seq.join(' → ') : 'Arraste o dedo ou o mouse pelos pontos'}</span>${seq.length ? '<button type="button" class="btn sm ghost" data-limpar>Limpar</button>' : ''}</div>`;
+      const lb = $('[data-limpar]', el); if (lb) lb.onclick = () => { seq = []; draw(); if (onChange) onChange(''); };
+    };
+    const ponto = ev => {
+      const svg = $('svg', el); const r = svg.getBoundingClientRect();
+      const p = ev.touches ? ev.touches[0] : ev;
+      return [(p.clientX - r.left) / r.width * 180, (p.clientY - r.top) / r.height * 180];
+    };
+    const tocar = ([x, y]) => {
+      for (let n = 1; n <= 9; n++) { const [cx, cy] = pos(n); if (Math.hypot(cx - x, cy - y) < 22 && !seq.includes(n)) { seq.push(n); return true; } }
+      return false;
+    };
+    const ini = ev => { if (!ev.target.closest('svg')) return; ev.preventDefault(); desenhando = true; seq = []; tocar(ponto(ev)); draw(); };
+    const mover = ev => { if (!desenhando) return; ev.preventDefault(); const p = ponto(ev); tocar(p); draw(p); };
+    const fim = () => { if (!desenhando) return; desenhando = false; draw(); if (onChange) onChange(seq.join('-')); };
+    el.addEventListener('mousedown', ini); el.addEventListener('touchstart', ini, { passive: false });
+    window.addEventListener('mousemove', mover); el.addEventListener('touchmove', mover, { passive: false });
+    window.addEventListener('mouseup', fim); el.addEventListener('touchend', fim);
+    draw();
+    return { get valor() { return seq.join('-'); } };
+  }
+
+  // ------------------------------------------------------------ fotos (até 4, reduzidas e salvas em base64)
+  function reduzirImagem(file, max = 640) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/jpeg', .62));
+        };
+        img.onerror = rej; img.src = fr.result;
+      };
+      fr.onerror = rej; fr.readAsDataURL(file);
+    });
+  }
+  function fotos(el, { max = 4, value = [], onChange, rotulo = 'Adicionar foto' } = {}) {
+    let lista = value.slice();
+    const draw = () => {
+      el.innerHTML = `<div class="fotos">${lista.map((src, i) => `<div class="foto"><img src="${src}" alt="Foto ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remover foto">${icon('x', 13)}</button></div>`).join('')}
+        ${lista.length < max ? `<label class="foto add">${icon('camera', 20)}<span>${e(rotulo)}</span><input type="file" accept="image/*" capture="environment" hidden ${max - lista.length > 1 ? 'multiple' : ''}></label>` : ''}</div>`;
+      $$('[data-rm]', el).forEach(b => b.onclick = () => { lista.splice(+b.dataset.rm, 1); draw(); if (onChange) onChange(lista); });
+      const inp = $('input', el);
+      if (inp) inp.onchange = async () => {
+        for (const f of Array.from(inp.files).slice(0, max - lista.length)) { try { lista.push(await reduzirImagem(f)); } catch (err) { toast('Não foi possível ler a foto.', 'err'); } }
+        draw(); if (onChange) onChange(lista);
+      };
+    };
+    draw();
+    return { get valor() { return lista; } };
+  }
+
+  // ------------------------------------------------------------ gráfico de barras em várias séries (empilhado ou agrupado)
+  // data = [{ label, sub, valores: {serie: valor} }], series = [{ key, label, color }]
+  function multiBar(el, data, series, { height = 240, stacked = true, fmt = F.moeda, fmtAxis = F.moedaCurta } = {}) {
+    const draw = () => {
+      const W = Math.max(280, el.clientWidth), Hh = height, padL = 54, padB = 26, padT = 10;
+      const tot = d => series.reduce((s, x) => s + (d.valores[x.key] || 0), 0);
+      const max = Math.max(1, ...data.map(d => stacked ? tot(d) : Math.max(...series.map(x => d.valores[x.key] || 0))));
+      const step = niceStep(max / 4), nTicks = Math.ceil(max / step), nice = step * nTicks;
+      const bw = (W - padL) / data.length;
+      const y = v => padT + (Hh - padT - padB) * (1 - v / nice);
+      let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico de barras">`;
+      for (let i = 0; i <= nTicks; i++) { const v = step * i, yy = y(v); s += `<line class="grid-line" x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}"/><text class="axis" x="${padL - 8}" y="${yy + 3.5}" text-anchor="end">${fmtAxis(v)}</text>`; }
+      const passo = Math.ceil(data.length / Math.max(1, Math.floor((W - padL) / 40)));
+      data.forEach((d, i) => {
+        const x0 = padL + i * bw;
+        s += `<rect class="hit" data-i="${i}" x="${x0}" y="${padT}" width="${bw}" height="${Hh - padT - padB}" fill="transparent"/>`;
+        if (stacked) {
+          const w = Math.max(3, bw * .62), x = x0 + (bw - w) / 2; let acc = 0;
+          series.forEach((sr, k) => {
+            const v = d.valores[sr.key] || 0; if (v <= 0) return;
+            const y1 = y(acc + v), y2 = y(acc); acc += v;
+            const top = !series.slice(k + 1).some(z => (d.valores[z.key] || 0) > 0);
+            s += `<rect class="mb" data-b="${i}" x="${x}" y="${y1}" width="${w}" height="${Math.max(1, y2 - y1 - (top ? 0 : 1))}" rx="${top ? Math.min(3, w / 2) : 0}" fill="${sr.color}"/>`;
+          });
+          if (!acc) s += `<rect x="${x}" y="${y(0) - 1.5}" width="${w}" height="1.5" class="mb-zero"/>`;
+        } else {
+          const gw = bw * .72, w = Math.max(2, gw / series.length - 2);
+          series.forEach((sr, k) => {
+            const v = d.valores[sr.key] || 0, yy = y(v);
+            s += `<rect class="mb" data-b="${i}" x="${x0 + (bw - gw) / 2 + k * (w + 2)}" y="${yy}" width="${w}" height="${Math.max(v > 0 ? 2 : 1, y(0) - yy)}" rx="${Math.min(3, w / 2)}" fill="${sr.color}"/>`;
+          });
+        }
+        if (i % passo === 0 || i === data.length - 1) s += `<text class="axis" x="${x0 + bw / 2}" y="${Hh - 8}" text-anchor="middle">${e(d.label)}</text>`;
+      });
+      s += '</svg><div class="chart-tip hide"></div>';
+      el.classList.add('chart');
+      el.innerHTML = s;
+      const tip = $('.chart-tip', el);
+      $$('.hit', el).forEach(r => {
+        r.addEventListener('mouseenter', () => {
+          const i = +r.dataset.i, d = data[i];
+          $$('.mb', el).forEach(b => b.classList.toggle('dim', b.dataset.b != i));
+          tip.innerHTML = `<b>${e(d.sub || d.label)}</b>` + series.map(sr => `<div class="tip-l"><i style="background:${sr.color}"></i>${e(sr.label)}<span>${fmt(d.valores[sr.key] || 0)}</span></div>`).join('') + (stacked ? `<div class="tip-l tot">Total<span>${fmt(tot(d))}</span></div>` : '');
+          tip.classList.remove('hide');
+          const bx = el.getBoundingClientRect().width / W;
+          tip.style.left = Math.min(Math.max((padL + i * bw + bw / 2) * bx, 90), el.clientWidth - 90) + 'px';
+          tip.style.top = (padT + 10) * bx + 'px';
+        });
+        r.addEventListener('mouseleave', () => { tip.classList.add('hide'); $$('.mb', el).forEach(b => b.classList.remove('dim')); });
+      });
+    };
+    draw();
+    if (window.ResizeObserver) {
+      let w0 = el.clientWidth;
+      const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w0) > 4) { w0 = el.clientWidth; draw(); } });
+      ro.observe(el);
+    }
+  }
+  const legenda = series => `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${e(s.label)}</span>`).join('')}</div>`;
 
   // ------------------------------------------------------------ gráficos (SVG)
   function barChart(el, data, { height = 240, fmt = F.moeda, fmtAxis = F.moedaCurta } = {}) {
@@ -333,40 +484,46 @@ window.UI = (function () {
     if (!d) return null;
     return 'https://wa.me/55' + d + '?text=' + encodeURIComponent(texto || '');
   }
+  function abrirWhats(url) { if (!url) { toast('Cliente sem telefone cadastrado.', 'err'); return; } window.open(url, '_blank', 'noopener'); }
   function empty(msg, ico = 'inbox') { return `<div class="empty">${icon(ico, 36)}<div>${msg}</div></div>`; }
   function debounce(fn, ms = 150) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
-  // Linha curta sobre a cliente (usada no seletor e nas listas)
   function infoCliente(c) {
     const st = DB.statsCliente(c.id);
-    if (!st.visitas) return 'cliente nova';
-    return st.visitas + (st.visitas === 1 ? ' visita' : ' visitas') + ' · última em ' + F.data(st.ultima.data);
+    const p = [F.fone(c.telefone)];
+    if (st.osAbertas) p.push(st.osAbertas + ' OS aberta(s)');
+    else if (st.ultima) p.push('última visita ' + F.data(st.ultima));
+    else p.push('cliente novo');
+    return p.filter(Boolean).join(' · ');
   }
 
-  // Busca de cliente por nome ou WhatsApp, com opção de cadastro rápido.
-  // onChange recebe { id } (cliente cadastrado), { novo: { nome, whatsapp } } ou null.
-  function clientePicker(el, { onChange, id } = {}) {
+  // Busca de cliente por nome, telefone ou CPF, com cadastro rápido (nome, WhatsApp e CPF).
+  // onChange recebe { id }, { novo: { nome, telefone, cpf } } ou null.
+  function clientePicker(el, { onChange, id, exigeCpf } = {}) {
     let atual = id ? { id } : null;
     const avisar = () => { if (onChange) onChange(atual); };
     const desenhar = () => {
       if (atual && atual.id) {
         const c = DB.cliente(atual.id);
-        el.innerHTML = `<div class="cli-card"><span class="avatar">${F.iniciais(c.nome)}</span>
-          <div class="li-main"><b>${e(c.nome)}</b><span>${F.whats(c.whatsapp)} · ${infoCliente(c)}</span></div>
-          <button type="button" class="btn sm ghost" data-trocar>Trocar</button></div>`;
+        el.innerHTML = `<div class="cli-card">${avatar(c.nome)}
+          <div class="li-main"><b>${e(c.nome)}</b><span>${infoCliente(c)}${c.cpfCnpj ? ' · CPF ' + F.doc(c.cpfCnpj) : ''}</span></div>
+          <button type="button" class="btn sm ghost" data-trocar>Trocar</button></div>
+          ${exigeCpf && (!c.cpfCnpj || c.cpfCnpj.length !== 11) ? `<div class="field mt-s"><label>CPF do vendedor (obrigatório)</label><input class="input" data-cpf inputmode="numeric" placeholder="000.000.000-00"></div>` : ''}`;
         $('[data-trocar]', el).onclick = () => { atual = null; avisar(); desenhar(); setTimeout(() => $('input', el).focus(), 10); };
+        const cpf = $('[data-cpf]', el); if (cpf) cpf.oninput = () => { atual.cpf = cpf.value; avisar(); };
         return;
       }
       if (atual && atual.novo) {
-        el.innerHTML = `<div class="form-grid"><div class="field"><label>Nome da cliente</label><input class="input" data-nome value="${e(atual.novo.nome)}"></div>
-          <div class="field"><label>WhatsApp</label><input class="input" data-whats inputmode="tel" placeholder="(24) 99999-9999" value="${e(atual.novo.whatsapp)}"></div></div>
-          <button type="button" class="btn sm ghost mt-s" data-voltar>${icon('search', 14)} Buscar cliente cadastrada</button>`;
-        const upd = () => { atual.novo = { nome: $('[data-nome]', el).value, whatsapp: $('[data-whats]', el).value }; avisar(); };
-        $('[data-nome]', el).oninput = upd; $('[data-whats]', el).oninput = upd;
+        el.innerHTML = `<div class="form-grid g3"><div class="field"><label>Nome</label><input class="input" data-nome value="${e(atual.novo.nome)}"></div>
+          <div class="field"><label>WhatsApp</label><input class="input" data-tel inputmode="tel" placeholder="(24) 99999-9999" value="${e(atual.novo.telefone)}"></div>
+          <div class="field"><label>CPF ${exigeCpf ? '(obrigatório)' : '(opcional)'}</label><input class="input" data-cpf inputmode="numeric" placeholder="000.000.000-00" value="${e(atual.novo.cpf)}"></div></div>
+          <button type="button" class="btn sm ghost mt-s" data-voltar>${icon('search', 14)} Buscar cliente cadastrado</button>`;
+        const upd = () => { atual.novo = { nome: $('[data-nome]', el).value, telefone: $('[data-tel]', el).value, cpf: $('[data-cpf]', el).value }; avisar(); };
+        $$('input', el).forEach(i => { i.oninput = upd; });
         $('[data-voltar]', el).onclick = () => { atual = null; avisar(); desenhar(); };
-        setTimeout(() => $(atual.novo.nome ? '[data-whats]' : '[data-nome]', el).focus(), 10);
+        setTimeout(() => $(atual.novo.nome ? '[data-tel]' : '[data-nome]', el).focus(), 10);
         return;
       }
-      el.innerHTML = `<div class="picker"><div class="input-icon">${icon('search', 16)}<input class="input" placeholder="Nome ou WhatsApp da cliente" autocomplete="off" aria-label="Buscar cliente"></div><div class="results hide"></div></div>`;
+      el.innerHTML = `<div class="picker"><div class="input-icon">${icon('search', 16)}<input class="input" placeholder="Nome, telefone ou CPF do cliente" autocomplete="off" aria-label="Buscar cliente"></div><div class="results hide"></div></div>`;
       const inp = $('input', el), res = $('.results', el);
       let itens = [], sel = 0;
       const marcar = () => $$('.res', res).forEach(r => r.classList.toggle('sel', +r.dataset.i === sel));
@@ -376,8 +533,8 @@ window.UI = (function () {
         itens = DB.buscarClientes(q, 6).concat([{ novo: true }]);
         sel = 0;
         res.innerHTML = itens.map((c, i) => c.novo
-          ? `<div class="res" data-i="${i}"><span class="li-ico tone-green">${icon('plus', 16)}</span><div class="li-main"><b>Cadastrar "${e(q)}"</b><span>Cliente nova, só nome e WhatsApp</span></div></div>`
-          : `<div class="res" data-i="${i}"><span class="avatar" style="width:30px;height:30px;font-size:11px">${F.iniciais(c.nome)}</span><div class="li-main"><b>${e(c.nome)}</b><span>${F.whats(c.whatsapp)} · ${infoCliente(c)}</span></div></div>`).join('');
+          ? `<div class="res" data-i="${i}"><span class="li-ico tone-green">${icon('plus', 16)}</span><div class="li-main"><b>Cadastrar "${e(q)}"</b><span>Cadastro rápido: nome, WhatsApp e CPF</span></div></div>`
+          : `<div class="res" data-i="${i}">${avatar(c.nome, 'sm')}<div class="li-main"><b>${e(c.nome)}</b><span>${infoCliente(c)}</span></div></div>`).join('');
         res.classList.remove('hide');
         marcar();
         $$('.res', res).forEach(r => r.onmousedown = ev => { ev.preventDefault(); escolher(+r.dataset.i); });
@@ -385,7 +542,8 @@ window.UI = (function () {
       const escolher = i => {
         const c = itens[i], q = inp.value.trim();
         if (!c) return;
-        if (c.novo) atual = { novo: q.replace(/\D/g, '').length >= 8 ? { nome: '', whatsapp: q } : { nome: q, whatsapp: '' } };
+        const dg = q.replace(/\D/g, '');
+        if (c.novo) atual = { novo: dg.length === 11 && !/^\d{2}9/.test(dg) ? { nome: '', telefone: '', cpf: dg } : dg.length >= 8 ? { nome: '', telefone: q, cpf: '' } : { nome: q, telefone: '', cpf: '' } };
         else atual = { id: c.id };
         avisar(); desenhar();
       };
@@ -399,9 +557,53 @@ window.UI = (function () {
       inp.addEventListener('blur', () => setTimeout(() => res.classList.add('hide'), 150));
     };
     desenhar();
-    return { get valor() { return atual; } };
+    return { get valor() { return atual; }, set(v) { atual = v; desenhar(); avisar(); } };
+  }
+  // Resolve o valor do picker: cria o cliente novo se preciso; retorna o id (ou null)
+  function resolverCliente(v, { exigeCpf } = {}) {
+    if (!v) return null;
+    if (v.id) {
+      const c = DB.cliente(v.id);
+      if (v.cpf && String(v.cpf).replace(/\D/g, '').length) DB.salvarCliente(Object.assign({}, c, { cpfCnpj: v.cpf }));
+      if (exigeCpf && (!DB.cliente(v.id).cpfCnpj || DB.cliente(v.id).cpfCnpj.length !== 11)) DB.erro('O CPF do vendedor é obrigatório.');
+      return v.id;
+    }
+    if (v.novo) {
+      if (exigeCpf && String(v.novo.cpf || '').replace(/\D/g, '').length !== 11) DB.erro('O CPF do vendedor é obrigatório.');
+      return DB.salvarCliente({ nome: v.novo.nome, telefone: v.novo.telefone, cpfCnpj: v.novo.cpf }).id;
+    }
+    return null;
+  }
+  // Campo de modelo com autocompletar (marca + modelo a partir do histórico)
+  function datalistModelos() {
+    let dl = document.getElementById('dl-modelos');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'dl-modelos'; document.body.appendChild(dl); }
+    dl.innerHTML = DB.modelosConhecidos().map(m => `<option value="${e(m.modelo)}">${e(m.marca)}</option>`).join('');
+    return 'dl-modelos';
+  }
+  // Checklist de 3 estados (OK / Com defeito / Não testado)
+  function checklist3(itens, valores = {}, nome = 'ck') {
+    return `<div class="ck3">${itens.map((k, i) => { const v = valores[k] || 'ok'; return `<div class="ck3-row"><span>${e(k)}</span><div class="seg3" data-k="${e(k)}">
+      ${[['ok', 'OK'], ['defeito', 'Com defeito'], ['nt', 'Não testado']].map(([val, lab]) => `<label class="${v === val ? 'on' : ''} s-${val}"><input type="radio" name="${nome}${i}" value="${val}" ${v === val ? 'checked' : ''}>${lab}</label>`).join('')}</div></div>`; }).join('')}</div>`;
+  }
+  function lerChecklist3(root) {
+    const o = {};
+    $$('.seg3', root).forEach(g => { const r = $('input:checked', g); o[g.dataset.k] = r ? r.value : 'ok'; });
+    return o;
+  }
+  function ligarChecklist3(root) {
+    $$('.seg3 input', root).forEach(r => r.onchange = () => { $$('label', r.closest('.seg3')).forEach(l => l.classList.toggle('on', $('input', l).checked)); });
+  }
+  // Variação percentual com seta verde/vermelha
+  function delta(a, b, { inverso = false, pontos = false } = {}) {
+    if (b == null || a == null || (!b && !pontos)) return '<span class="muted">sem base de comparação</span>';
+    const p = pontos ? a - b : (a - b) / Math.abs(b) * 100;
+    if (Math.abs(p) < 0.05) return '<span class="muted">= igual ao período anterior</span>';
+    const up = p > 0, bom = inverso ? !up : up;
+    return `<span class="${bom ? 'trend-up' : 'trend-down'}">${up ? '▲' : '▼'} ${F.num(Math.abs(p), Math.abs(p) < 10 && pontos ? 1 : 0)}${pontos ? ' p.p.' : '%'}</span>`;
   }
 
-  return { fecharTodos, icon, logoMarca, nomeMarca, $, $$, toast, run, modal, confirmar, form, campo, lerCampos, badge, SIT, PERFIS, FORMA_ICON, FORMA_COR, ORIGENS, ORIGEM_ICON,
-    barChart, sparkline, donut, exportCSV, baixar, copiar, whatsLink, empty, debounce, clientePicker, infoCliente };
+  return { fecharTodos, topModal, icon, logoDatacel, avatar, $, $$, toast, run, modal, confirmar, form, campo, lerCampos, badge, SIT, FORMA_ICON, FORMA_NOME,
+    pinDono, padrao, fotos, reduzirImagem, barChart, multiBar, legenda, sparkline, donut, exportCSV, baixar, copiar, whatsLink, abrirWhats, empty, debounce,
+    clientePicker, resolverCliente, infoCliente, datalistModelos, checklist3, lerChecklist3, ligarChecklist3, delta };
 })();

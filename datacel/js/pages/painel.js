@@ -1,251 +1,206 @@
-// Painel: resumo do mês (com filtro e comparação), meta, hoje, serviços, clientes que pedem atenção
+// Painel: ADM (gestão completa, faixa Datalyse), Atendente (balcão) e Técnico (bancada)
 window.Pages = window.Pages || {};
 Pages.painel = (function () {
   const { icon, $, $$ } = UI, e = F.esc;
-  let mes = null, vista = 'hoje';
-  // No painel, os gráficos usam as cores da Datalyse
-  const DLC = ['#4f3ef7', '#d92484', '#a43fd0', '#2c4bd8', '#8f84f9', '#f0a6cf', '#6b5cff'];
-  const corServ = id => DLC[DB.S.servicos.findIndex(s => s.id === id) % DLC.length];
+  const AREA_COR = { aparelhos: '#2563EB', assistencia: '#06B6D4', acessorios: '#8B5CF6' };
+  const FORMAS_ORD = ['pix', 'dinheiro', 'debito', 'credito', 'parcelado'];
+  let per = 'mes', custom = null;
 
   function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
-  function delta(a, b, inverso) {
-    if (!b) return '<span class="muted">sem comparação</span>';
-    const p = (a - b) / b * 100, up = p >= 0;
-    return `<span class="${up !== !!inverso ? 'trend-up' : 'trend-down'}">${up ? '▲' : '▼'} ${F.num(Math.abs(p), 0)}%</span> <span class="muted">vs ${F.mesAno(F.addMeses(mes + '-01', -1).slice(0, 7)).split(' ')[0].toLowerCase()}</span>`;
-  }
 
-  function renderMes(root) {
-    const H = DB.hoje(), mesAtual = DB.mesDe(H);
-    if (!mes) mes = mesAtual;
-    const meses = [5, 4, 3, 2, 1, 0].map(k => F.addMeses(mesAtual + '-01', -k).slice(0, 7));
-    const r = DB.resumoMes(mes);
-    // mês anterior no mesmo período (se for o mês atual, compara até o mesmo dia)
-    const antMes = F.addMeses(mes + '-01', -1).slice(0, 7);
-    const { de: ad, ate: aa } = DB.limitesMes(antMes);
-    const ant = mes === mesAtual ? DB.resumo(ad, F.addDias(ad, F.diasEntre(mes + '-01', H))) : DB.resumo(ad, aa);
-    // começo do mês: poucos dias para comparar, então não compara
-    if (mes === mesAtual && F.diasEntre(mes + '-01', H) < 7) { ant.fat = 0; ant.atend = 0; ant.ticket = 0; ant.clientes = 0; }
-    const mt = DB.meta(mes);
-    const atual = mes === mesAtual;
-    const E = DB.S.estudio;
-    const hojeAg = DB.doDia(H).filter(a => DB.ocupa(a) && a.status !== 'solicitado');
-    const prox = hojeAg.find(a => a.status !== 'concluido' && DB.fim(a) > DB.agoraMin());
-    const manut = DB.manutencoes(4);
-    const pend = DB.pedidosPendentes();
-
-    // serviços do mês
-    const servs = Object.entries(r.porServ).map(([id, v]) => ({ s: DB.servico(id), ...v })).sort((a, b) => b.fat - a.fat);
-    // melhores clientes (últimos 6 meses)
-    const r6 = DB.resumo(meses[0] + '-01', H);
-    const porCli = {}; r6.feitos.forEach(a => { const p = porCli[a.cliente_id] || (porCli[a.cliente_id] = { tot: 0, n: 0 }); p.tot += a.total; p.n++; });
-    const top = Object.entries(porCli).map(([id, v]) => ({ c: DB.cliente(id), ...v })).sort((a, b) => b.tot - a.tot).slice(0, 5);
-    const aniv = DB.aniversariantes();
-
-    root.innerHTML = `${cabecalho()}
-      <div class="dl-head">
-        <div class="row between wrap" style="gap:12px;align-items:flex-start">
-          <div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd wd-l" src="assets/dl-word-dark.png" alt="Datalyse"><img class="wd wd-d" src="assets/dl-word.png" alt=""><span class="tag">Painel do mês</span></div>
-          <div class="chips pn-meses">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-m="${m}">${F.mesAno(m).split(' ')[0].slice(0, 3)}${m === mesAtual ? ' · atual' : ''}</button>`).join('')}</div>
-        </div>
-        <div class="dl-tit">${titulo(r, ant, mt, atual)}</div>
-        <div class="dl-sub">${saudacao()}, ${e(E.profissional)}. ${DB.horarioDia(H) ? (hojeAg.length ? `Hoje são <b>${hojeAg.length} atendimento(s)</b>${prox ? `, a próxima é <b>${e(DB.cliente(prox.cliente_id).nome.split(' ')[0])}</b> às <b>${prox.hora}</b>` : ', todos já concluídos'}.` : 'Hoje a agenda está livre.') : 'Hoje é dia de folga.'}
-          ${pend.length ? ` <a href="#/agenda?pedidos=1" class="pn-pill">${pend.length} pedido(s) pelo link</a>` : ''}</div>
-        <div class="dl-stats">
-          <div class="dl-st"><small>Meta do mês</small><b>${F.num(mt.pct, 0)}%</b><em class="o">${mt.pct >= 100 ? 'meta batida' : 'faltam ' + F.moeda(mt.falta)}</em></div>
-          <div class="dl-st"><small>Clientes atendidas</small><b>${r.clientes}</b><em class="${r.clientes >= ant.clientes ? 'up' : 'down'}">${ant.clientes ? (r.clientes >= ant.clientes ? '▲ ' : '▼ ') + F.num(Math.abs((r.clientes - ant.clientes) / ant.clientes * 100), 0) + '% vs mês anterior' : ''}</em></div>
-          <div class="dl-st"><small>Serviço que mais rendeu</small><b class="ellipsis" style="display:block">${servs[0] ? e(servs[0].s.nome.replace(' do alongamento', '')) : '—'}</b><em class="o">${servs[0] ? F.moeda(servs[0].fat - servs[0].custo) + ' de sobra' : ''}</em></div>
-        </div>
-      </div>
-
-      <div class="grid pn-kpis">
-        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('wallet', 16)}</span>Faturamento</div><div class="kpi-value">${F.moeda(r.fat)}</div><div class="kpi-foot">${delta(r.fat, ant.fat)}</div></div>
-        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('nail', 16)}</span>Atendimentos</div><div class="kpi-value">${r.atend}</div><div class="kpi-foot">${delta(r.atend, ant.atend)}</div></div>
-        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('user', 16)}</span>Valor médio por cliente</div><div class="kpi-value">${F.moeda(r.ticket)}</div><div class="kpi-foot">${delta(r.ticket, ant.ticket)}</div></div>
-        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-warn">${icon('heart', 16)}</span>Sobrou no mês</div><div class="kpi-value">${F.moeda(r.sobra)}</div><div class="kpi-foot"><span class="muted">depois de ${F.moeda(r.saidas)} em gastos</span></div></div>
-      </div>
-
-      <div class="grid pn-row mt">
-        <div class="card pad pn-meta">
-          <div class="row between"><div><b>Meta de ${F.mesAno(mes).split(' ')[0].toLowerCase()}</b><div class="muted small">${atual ? `${mt.rest} dia(s) de atendimento até o fim do mês` : 'Mês encerrado'}</div></div><button class="btn sm" id="meta-ed">${icon('edit', 14)} Definir meta</button></div>
-          <div class="pn-meta-val"><b>${F.moeda(r.fat)}</b> <span class="muted">de ${F.moeda(mt.meta)}</span></div>
-          <div class="pn-prog"><i style="width:${mt.pct}%"></i></div>
-          <div class="row between small mt-s"><span><b>${F.num(mt.pct, 0)}%</b> da meta</span><span class="muted">${mt.pct >= 100 ? 'Meta batida! 🎉' : atual ? `Faltam <b>${F.moeda(mt.falta)}</b>` : `Ficaram faltando ${F.moeda(mt.falta)}`}</span></div>
-          ${atual && mt.falta > 0 ? `<div class="pn-meta-dia">${icon('target', 18)}<div>Para bater, fature cerca de <b>${F.moeda(mt.porDia)}</b> por dia, mais ou menos <b>${Math.max(1, Math.ceil(mt.porDia / (r.ticket || 100)))} cliente(s)</b> por dia.</div></div>` : ''}
-        </div>
-        <div class="card">
-          <div class="card-h"><h3>Melhores dias da semana</h3><span class="sub" style="margin-left:auto">faturamento no mês</span></div>
-          <div class="card-b flush">${diasSemanaHTML(r)}</div>
-        </div>
-      </div>
-
-      <div class="grid pn-row2 mt">
-        <div class="card"><div class="card-h"><h3>Faturamento dia a dia</h3><span class="sub" style="margin-left:auto">${F.mesAno(mes)}</span></div><div class="card-b"><div id="pn-dias"></div></div></div>
-        <div class="card"><div class="card-h"><h3>O que mais saiu</h3><span class="sub" style="margin-left:auto">e quanto sobra de cada</span></div>
-          <div class="card-b">${servs.length ? `<div class="pn-donut">${UI.donut(servs.map(x => ({ label: x.s.nome, value: x.fat, color: corServ(x.s.id) })), { size: 132, thick: 18, center: r.atend + ' atend.' })}
-            <div class="pn-leg">${servs.map(x => `<div><i style="background:${corServ(x.s.id)}"></i><span class="ellipsis">${e(x.s.nome)}</span><b>${x.qtd}×</b></div>`).join('')}</div></div>
-            <div class="pn-sobra">${servs.map(x => `<div><span class="ellipsis">${e(x.s.nome)}</span><span class="muted">${F.moeda(x.fat)} − ${F.moeda(x.custo)} material</span><b>${F.moeda(x.fat - x.custo)}</b></div>`).join('')}</div>` : UI.empty('Nenhum atendimento concluído nesse mês.')}</div>
-        </div>
-      </div>
-
-      <div class="grid pn-row3 mt">
-        <div class="card"><div class="card-h"><h3>Hora da manutenção</h3><span class="sub" style="margin-left:auto">sem horário marcado</span></div>
-          <div class="card-b flush">${manut.length ? `<div class="list">${manut.slice(0, 5).map(({ c, st }) => `<div class="li"><span class="avatar">${F.iniciais(c.nome)}</span><div class="li-main"><b>${e(c.nome)}</b><span>${st.proxima < H ? 'venceu em ' : 'vence em '}${F.data(st.proxima).slice(0, 5)} · última: ${e(DB.servico(st.ultima.servico_id).nome)}</span></div>
-            <button class="btn sm" data-wm="${c.id}" title="Chamar no WhatsApp">${icon('message', 15)}</button></div>`).join('')}</div>` : UI.empty('Ninguém com manutenção atrasada. 💅', 'heart')}</div></div>
-        <div class="card"><div class="card-h"><h3>Clientes que mais valem</h3><span class="sub" style="margin-left:auto">últimos 6 meses</span></div>
-          <div class="card-b flush"><div class="list">${top.map((x, i) => `<div class="li click" data-c="${x.c.id}"><span class="pn-rank">${i + 1}</span><div class="li-main"><b>${e(x.c.nome)}</b><span>${x.n} visitas · média ${F.moeda(x.tot / x.n)}</span></div><b>${F.moeda(x.tot)}</b></div>`).join('')}</div></div></div>
-        <div class="card"><div class="card-h"><h3>Aniversariantes do mês</h3></div>
-          <div class="card-b flush">${aniv.length ? `<div class="list">${aniv.slice(0, 6).map(c => `<div class="li"><span class="li-ico tone-warn">${icon('gift', 16)}</span><div class="li-main"><b>${e(c.nome)}</b><span>dia ${c.aniversario.slice(8)}</span></div><button class="btn sm" data-wa="${c.id}" title="Mandar parabéns">${icon('message', 15)}</button></div>`).join('')}</div>` : UI.empty('Nenhuma aniversariante este mês.', 'gift')}</div></div>
-      </div>
-      <div class="dl-sign">Painel inteligente por <img src="assets/dl-icon.png" alt=""><b>datalyse</b></div>`;
-
-    // gráfico dia a dia
-    const { de, ate } = DB.limitesMes(mes);
-    const dados = [];
-    for (let d = de; d <= ate; d = F.addDias(d, 1)) {
-      const v = r.feitos.filter(a => a.data === d).reduce((s, a) => s + a.total, 0);
-      dados.push({ label: String(F.parseData(d).getDate()), value: d > H ? 0 : v, highlight: d === H, sub: F.diaSemanaCurto(d) + ' ' + F.data(d).slice(0, 5) });
-    }
-    UI.barChart($('#pn-dias'), dados, { height: 220 });
-
-    $$('[data-m]', root).forEach(b => b.onclick = () => { mes = b.dataset.m; App.refresh(); });
-    $('#meta-ed').onclick = () => UI.form({ title: 'Meta do mês', sub: 'Quanto você quer faturar por mês?', fields: [{ name: 'v', label: 'Meta (R$)', type: 'money', value: E.meta, autofocus: true }], cols: 1,
-      onSubmit: d => UI.run(() => DB.definirMeta(d.v), 'Meta atualizada.') && (App.refresh(), true) });
-    $$('[data-wm]', root).forEach(b => b.onclick = () => {
-      const c = DB.cliente(b.dataset.wm);
-      window.open(UI.whatsLink(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! Já está chegando a hora da manutenção das suas unhas 💅 Quer que eu reserve um horário pra você?`), '_blank');
-    });
-    $$('[data-wa]', root).forEach(b => b.onclick = () => {
-      const c = DB.cliente(b.dataset.wa);
-      window.open(UI.whatsLink(c.whatsapp, `Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉 Que seu dia seja lindo. Tenho um mimo para você no seu próximo horário, é só me chamar!`), '_blank');
-    });
-    $$('[data-c]', root).forEach(x => x.onclick = () => App.go('clientes', { id: x.dataset.c }));
-    $$('[data-ag]', root).forEach(x => x.onclick = () => Pages.agenda.abrir(x.dataset.ag));
-  }
-
-  const assinatura = '<div class="dl-sign">Painel inteligente por <img src="assets/dl-icon.png" alt=""><b>datalyse</b></div>';
-  function cabecalho() {
-    return `<div class="pn-head">
-      <div class="pn-seg" role="tablist" aria-label="Período do painel">
-        <button role="tab" class="${vista === 'hoje' ? 'on' : ''}" data-v="hoje">${icon('clock', 16)} Hoje</button>
-        <button role="tab" class="${vista === 'mes' ? 'on' : ''}" data-v="mes">${icon('calendar', 16)} Mês</button>
-      </div>
-      <span class="pn-live"><i></i>Dados em tempo real</span></div>`;
-  }
   function render(root) {
-    if (vista === 'hoje') renderHoje(root); else renderMes(root);
-    $$('[data-v]', root).forEach(b => b.onclick = () => { vista = b.dataset.v; App.refresh(); });
+    const p = DB.U.perfil;
+    if (p === 'adm') return adm(root);
+    if (p === 'tecnico') return tecnico(root);
+    return atendente(root);
   }
-  const dlTop = tag => `<div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd wd-l" src="assets/dl-word-dark.png" alt="Datalyse"><img class="wd wd-d" src="assets/dl-word.png" alt=""><span class="tag">${tag}</span></div>`;
 
-  // ============================================================ HOJE
-  function renderHoje(root) {
-    const H = DB.hoje(), E = DB.S.estudio, hd = DB.horarioDia(H);
-    const ags = DB.doDia(H).filter(a => DB.ocupa(a) && a.status !== 'solicitado');
-    const feitos = ags.filter(a => a.status === 'concluido');
-    const previsto = ags.reduce((t, a) => t + (a.status === 'concluido' ? a.total : a.preco), 0);
-    const recebido = feitos.reduce((t, a) => t + a.total, 0);
-    const prox = ags.find(a => a.status !== 'concluido' && DB.fim(a) > DB.agoraMin());
-    const livres = hd ? DB.horariosLivres(H, 60) : [];
-    // meta de hoje = o que falta da meta do mês (antes de hoje) dividido pelos dias de atendimento que restam, contando hoje
-    const rm = DB.resumoMes(DB.mesDe(H));
-    const { ate } = DB.limitesMes(DB.mesDe(H));
-    let dias = 0; for (let d = H; d <= ate; d = F.addDias(d, 1)) if (DB.horarioDia(d)) dias++;
-    const metaDia = hd && dias ? Math.max(0, (E.meta - (rm.fat - recebido)) / dias) : 0;
-    const pctDia = metaDia ? Math.min(100, recebido / metaDia * 100) : 100;
-    let amanha = F.addDias(H, 1); for (let k = 0; k < 7 && !DB.horarioDia(amanha); k++) amanha = F.addDias(amanha, 1);
-    const agsAm = DB.doDia(amanha).filter(a => DB.ocupa(a) && a.status !== 'solicitado');
-    const pend = DB.pedidosPendentes();
-    const manut = DB.manutencoes(4);
-    const mm = H.slice(5, 7), dd = +H.slice(8);
-    const anivSemana = DB.aniversariantes().filter(c => { const x = +c.aniversario.slice(8); return x >= dd && x <= dd + 7; });
-
-    const tit = !hd ? 'Hoje é dia de <span class="g">folga</span>. Bom descanso!'
-      : ags.length ? `Hoje são <span class="g">${ags.length} atendimento(s)</span> e <span class="g">${F.moeda(previsto)}</span> previstos.`
-      : 'Hoje a agenda está <span class="g">livre</span>.';
-    root.innerHTML = `${cabecalho()}
-      <div class="dl-head">
-        ${dlTop('Painel do dia')}
-        <div class="dl-tit">${tit}</div>
-        <div class="dl-sub">${saudacao()}, ${e(E.profissional)}. ${prox ? `A próxima é <b>${e(DB.cliente(prox.cliente_id).nome.split(' ')[0])}</b> às <b>${prox.hora}</b>.` : ags.length ? 'Todos os atendimentos de hoje já foram concluídos.' : ''}
-          ${pend.length ? ` <a href="#/agenda?pedidos=1" class="pn-pill">${pend.length} pedido(s) pelo link</a>` : ''}</div>
-        <div class="dl-stats">
-          <div class="dl-st"><small>Recebido hoje</small><b>${F.moeda(recebido)}</b><em class="o">${feitos.length} de ${ags.length} concluído(s)</em></div>
-          <div class="dl-st"><small>Meta de hoje</small><b>${hd ? F.num(pctDia, 0) + '%' : '—'}</b><em class="o">${hd ? (pctDia >= 100 ? 'meta do dia batida' : 'de ' + F.moeda(metaDia)) : 'dia de folga'}</em></div>
-          <div class="dl-st"><small>Horários livres</small><b>${livres.length}</b><em class="o">${livres.length ? 'a partir das ' + livres[0] : hd ? 'dia cheio' : '—'}</em></div>
-        </div>
-      </div>
-
-      <div class="grid pn-row">
-        <div class="card">
-          <div class="card-h"><h3>Agenda de hoje</h3><span class="sub" style="margin-left:auto"><a href="#/agenda">Abrir agenda ›</a></span></div>
-          <div class="card-b flush">${hojeHTML(ags)}</div>
-        </div>
-        <div class="col" style="gap:16px">
-          <div class="card pad pn-meta">
-            <div class="row between"><div><b>Meta de hoje</b><div class="muted small">Para a meta do mês de ${F.moeda(E.meta)}</div></div><b class="pn-big">${hd ? F.num(pctDia, 0) + '%' : '—'}</b></div>
-            <div class="pn-prog mt"><i style="width:${hd ? pctDia : 0}%"></i></div>
-            <div class="row between small mt-s"><span>Recebido <b>${F.moeda(recebido)}</b></span><span class="muted">${hd ? (pctDia >= 100 ? 'Meta do dia batida! 🎉' : `Faltam <b>${F.moeda(Math.max(0, metaDia - recebido))}</b>`) : 'Dia de folga'}</span></div>
-          </div>
-          <div class="card pad">
-            <div class="row between"><b>Horários livres hoje</b><span class="xs muted">para 1 hora</span></div>
-            <div class="ag-free">${livres.length ? livres.map(h => `<button class="chip" data-livre="${h}">${h}</button>`).join('') : `<span class="muted small">${hd ? 'Dia cheio ou já encerrado.' : 'Agenda fechada hoje.'}</span>`}</div>
-            ${livres.length ? `<button class="btn sm block mt" id="copiar-livres">${icon('copy', 15)} Copiar para o WhatsApp / stories</button>` : ''}
-          </div>
-        </div>
-      </div>
-
-      <div class="grid pn-row3 mt">
-        <div class="card"><div class="card-h"><h3>${amanha === F.addDias(H, 1) ? 'Amanhã' : F.dataLonga(amanha).split(',')[0]}</h3><span class="sub" style="margin-left:auto">${agsAm.length} horário(s)</span></div>
-          <div class="card-b flush">${agsAm.length ? `<div class="list">${agsAm.map(a => { const c = DB.cliente(a.cliente_id), s = DB.servico(a.servico_id);
-            return `<div class="li"><span class="pn-hora">${a.hora}</span><div class="li-main click" data-ag="${a.id}"><b>${e(c.nome)}</b><span>${e(s.nome)} · ${a.status === 'confirmado' ? 'confirmada' : 'falta confirmar'}</span></div><button class="btn sm" data-lembrar="${a.id}" title="Mandar lembrete">${icon('message', 15)}</button></div>`; }).join('')}</div>` : UI.empty('Nenhum horário marcado.', 'calendar')}</div></div>
-        <div class="card"><div class="card-h"><h3>Hora da manutenção</h3><span class="sub" style="margin-left:auto">sem horário marcado</span></div>
-          <div class="card-b flush">${manutHTML(manut)}</div></div>
-        <div class="card"><div class="card-h"><h3>Aniversários da semana</h3></div>
-          <div class="card-b flush">${anivSemana.length ? `<div class="list">${anivSemana.map(c => `<div class="li"><span class="li-ico tone-warn">${icon('gift', 16)}</span><div class="li-main"><b>${e(c.nome)}</b><span>${+c.aniversario.slice(8) === dd ? 'é hoje! 🎉' : 'dia ' + c.aniversario.slice(8)}</span></div><button class="btn sm" data-wa="${c.id}" title="Mandar parabéns">${icon('message', 15)}</button></div>`).join('')}</div>` : UI.empty('Nenhum aniversário nos próximos dias.', 'gift')}</div></div>
-      </div>
-      ${assinatura}`;
-    acoes(root);
-    $$('[data-livre]', root).forEach(b => b.onclick = () => Pages.agenda.novo({ data: H, hora: b.dataset.livre }));
-    if ($('#copiar-livres')) $('#copiar-livres').onclick = () => UI.copiar(`Horários livres hoje (${F.data(H).slice(0, 5)}) 💅\n${livres.filter((h, i) => i === 0 || F.min(h) - F.min(livres[i - 1]) >= 60).join(' · ')}\n\nAgende pelo link ou me chame aqui!`, 'Copiado! É só colar no WhatsApp ou nos stories.');
-    $$('[data-lembrar]', root).forEach(b => b.onclick = () => { const a = DB.agendamento(b.dataset.lembrar); window.open(UI.whatsLink(DB.cliente(a.cliente_id).whatsapp, Pages.agenda.msg('lembrete', a)), '_blank'); });
-  }
-  function manutHTML(manut) {
+  // ======================================================================== ADM
+  function adm(root) {
     const H = DB.hoje();
-    return manut.length ? `<div class="list">${manut.slice(0, 5).map(({ c, st }) => `<div class="li"><span class="avatar">${F.iniciais(c.nome)}</span><div class="li-main"><b>${e(c.nome)}</b><span>${st.proxima < H ? 'venceu em ' : 'vence em '}${F.data(st.proxima).slice(0, 5)} · ${e(DB.servico(st.ultima.servico_id).nome)}</span></div>
-      <button class="btn sm" data-wm="${c.id}" title="Chamar no WhatsApp">${icon('message', 15)}</button></div>`).join('')}</div>` : UI.empty('Ninguém com manutenção atrasada. 💅', 'heart');
-  }
-  // botões comuns às duas visões
-  function acoes(root) {
-    $$('[data-wm]', root).forEach(b => b.onclick = () => {
-      const c = DB.cliente(b.dataset.wm);
-      window.open(UI.whatsLink(c.whatsapp, `Oi, ${c.nome.split(' ')[0]}! Já está chegando a hora da manutenção das suas unhas 💅 Quer que eu reserve um horário pra você?`), '_blank');
-    });
-    $$('[data-wa]', root).forEach(b => b.onclick = () => {
-      const c = DB.cliente(b.dataset.wa);
-      window.open(UI.whatsLink(c.whatsapp, `Feliz aniversário, ${c.nome.split(' ')[0]}! 🎉 Que seu dia seja lindo. Tenho um mimo para você no seu próximo horário, é só me chamar!`), '_blank');
-    });
-    $$('[data-c]', root).forEach(x => x.onclick = () => App.go('clientes', { id: x.dataset.c }));
-    $$('[data-ag]', root).forEach(x => x.onclick = () => Pages.agenda.abrir(x.dataset.ag));
+    const P = per === 'custom' && custom ? DB.periodo('custom', custom) : DB.periodo(per === 'custom' ? 'mes' : per);
+    const m = DB.metricas(P.de, P.ate), a = DB.metricas(P.pde, P.pate);
+    const al = DB.alertas();
+    const novos = al.filter(x => x.novo).length;
+    const COLS = Pages.assistencia.COLS;
+    const abertas = DB.osAbertas().filter(o => !o.interna).sort((x, y) => (y.prioridade === 'urgente') - (x.prioridade === 'urgente') || x.dt.localeCompare(y.dt));
+    const de14 = F.addDias(H, -13);
+    const dias = DB.porDia(de14, H);
+    const ruptura = DB.abaixoMinimo().slice(0, 5);
+    const rank = DB.rankingModelos(8);
+    const tecs = DB.desempenhoTecnicos(P.de, P.ate);
+    const sn = DB.resumoSeminovos();
+    const ultimas = DB.S.vendas.slice().sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 6);
+    const contas = DB.S.contasPagar.filter(c => !c.pagoEm && c.vencimento <= F.addDias(H, 7)).sort((x, y) => x.vencimento.localeCompare(y.vencimento));
+    const pr = { hoje: 'Hoje', '7d': '7 dias', mes: 'Mês', mes_ant: 'Mês anterior', custom: 'Personalizado' };
+    const rotuloPer = per === 'hoje' ? 'hoje' : per === '7d' ? 'nos últimos 7 dias' : per === 'mes' ? 'neste mês' : per === 'mes_ant' ? 'no mês anterior' : `de ${F.dataCurta(P.de)} a ${F.dataCurta(P.ate)}`;
+
+    root.innerHTML = `
+      <section class="dl-band">
+        <div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd" src="assets/dl-word.png" alt="Datalyse"><span class="tag">Painel de gestão</span><span class="dl-live"><i></i>Atualizado agora</span></div>
+        <div class="dl-tit">${saudacao()}, ${e(F.primeiro(DB.U.nome))}. A ${e(DB.S.cfg.loja.nome)} faturou ${F.moeda(m.fat)} ${rotuloPer}.</div>
+        <div class="dl-sub">${DB.osAbertas().filter(o => !o.interna).length} OS em aberto · ${sn.aVenda} seminovos na vitrine · ${al.length} alerta(s)${novos ? ` · <b>${novos} novidade(s)</b>` : ''}</div>
+        <div class="dl-filtros" role="group" aria-label="Período">${Object.entries(pr).map(([k, l]) => `<button class="${per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}
+          ${per === 'custom' ? `<input type="date" id="pc-de" value="${P.de}" max="${H}" aria-label="De"><span>até</span><input type="date" id="pc-ate" value="${P.ate}" max="${H}" aria-label="Até">` : ''}</div>
+      </section>
+
+      <div class="kpis pn-kpis">
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('wallet', 16)}</span>Faturamento</div><div class="kpi-value">${F.moeda(m.fat)}</div><div class="kpi-foot">${UI.delta(m.fat, a.fat)} <span class="muted">vs. ${P.rotulo}</span></div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('trendUp', 16)}</span>Lucro estimado</div><div class="kpi-value">${F.moeda(m.lucro)}</div><div class="kpi-foot">${UI.delta(m.lucro, a.lucro)} <span class="muted">margem ${F.pct(m.fat ? m.lucro / m.fat * 100 : 0)}</span></div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">${icon('tool', 16)}</span>Ticket médio por OS</div><div class="kpi-value">${F.moeda(m.ticketOS)}</div><div class="kpi-foot">${UI.delta(m.ticketOS, a.ticketOS)} <span class="muted">${F.pct(m.pctAcessorio)} levaram acessório</span></div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('check', 16)}</span>Aprovação · Retorno</div>
+          <div class="kpi-pair"><span class="kpi-value">${m.aprovacao == null ? '—' : F.pct(m.aprovacao)}</span><small>aprovados</small><span class="kpi-value" style="font-size:18px">${m.retorno == null ? '—' : F.pct(m.retorno)}</span><small>retorno em garantia</small></div>
+          <div class="kpi-foot">${UI.delta(m.aprovacao, a.aprovacao, { pontos: true })} · ${UI.delta(m.retorno, a.retorno, { pontos: true, inverso: true })}</div></div>
+      </div>
+
+      <div class="card mt"><div class="card-h"><h3>Assistência agora</h3><span class="sub">${abertas.length} OS abertas · vermelho = análise há mais de ${DB.S.cfg.alertas.analiseHoras}h</span><a class="btn sm ghost" style="margin-left:auto" href="#/assistencia">Abrir kanban ${icon('arrowRight', 14)}</a></div>
+          <div class="funil kb">${COLS.map(c => { const l = abertas.filter(o => c.st.includes(o.status)); return `<div class="kb-col"><div class="kb-h" style="--c:${c.c}"><i></i>${c.label}<span class="n">${l.length}</span></div><div class="kb-list">${l.slice(0, 3).map(o => Pages.assistencia.cardOS(o, { compacto: true, colId: c.id })).join('') || '<div class="kb-empty">—</div>'}${l.length > 3 ? `<a class="kb-more" href="#/assistencia?st=${c.id}">+${l.length - 3} OS</a>` : ''}</div></div>`; }).join('')}</div>
+        </div>
+      <div class="pn-row">
+        <div class="card"><div class="card-h"><h3>Faturamento por área</h3><span class="sub">últimos 14 dias</span><div style="margin-left:auto">${UI.legenda(Object.keys(AREA_COR).map(k => ({ label: DB.AREAS[k], color: AREA_COR[k] })))}</div></div>
+          <div class="card-b"><div id="pn-areas"></div>
+            <div class="area-res">${Object.keys(AREA_COR).map(k => { const x = m.area[k]; return `<div style="--c:${AREA_COR[k]}"><small>${DB.AREAS[k]}</small><b>${F.moeda(x.fat)}</b><span>lucro ${F.moeda(x.lucro)} · ${F.pct(x.margem)}</span></div>`; }).join('')}</div>
+          </div></div>
+        <div class="card"><div class="card-h"><h3>Alertas</h3>${novos ? `<span class="badge tone-red">${novos} novo(s)</span>` : ''}<span class="sub" style="margin-left:auto">clique para resolver</span></div>
+          <div class="alerts mt-s">${al.length ? al.map((x, i) => `<div class="al" data-al="${i}" tabindex="0" role="button"><span class="li-ico tone-${x.tone === 'red' ? 'red' : x.tone === 'warn' ? 'warn' : x.tone}">${icon(x.ico, 15)}</span><div class="txt">${e(x.txt)}${x.novo ? '<span class="novo">NOVO</span>' : ''}</div>${icon('chevronRight', 15)}</div>`).join('') : UI.empty('Tudo em ordem por aqui.', 'check')}</div>
+        </div>
+      </div>
+
+      <div class="pn-row r2">
+        <div class="card"><div class="card-h"><h3>Formas de pagamento</h3><span class="sub">${rotuloPer}</span></div>
+          <div class="table-wrap"><table class="t"><thead><tr><th>Forma</th><th class="r">Bruto</th><th class="r">Taxa</th><th class="r">Líquido</th></tr></thead><tbody>
+          ${FORMAS_ORD.filter(k => m.formas[k]).map(k => { const f = m.formas[k]; return `<tr><td>${icon(UI.FORMA_ICON[k], 14)} ${UI.FORMA_NOME[k]}<div class="sub">${f.n} pagamento(s)</div></td><td class="r">${F.moeda(f.bruto)}</td><td class="r txt-danger">${f.taxa ? '−' + F.moeda(f.taxa) : '—'}</td><td class="r strong">${F.moeda(f.liquido)}</td></tr>`; }).join('') || `<tr><td colspan="4">${UI.empty('Sem vendas no período.')}</td></tr>`}
+          </tbody>${m.n ? `<tfoot><tr><td>Total</td><td class="r">${F.moeda(m.fat)}</td><td class="r">−${F.moeda(m.taxas)}</td><td class="r">${F.moeda(m.fat - m.taxas)}</td></tr></tfoot>` : ''}</table></div></div>
+        <div class="card"><div class="card-h"><h3>Resumo do resultado</h3><span class="sub">${rotuloPer}</span></div>
+          <div class="card-b"><div class="cx-lines">
+            <span>Faturamento</span><b>${F.moeda(m.fat)}</b>
+            <span class="muted">Custo de aparelhos</span><span>−${F.moeda(m.custoAparelhos)}</span>
+            <span class="muted">Custo de peças</span><span>−${F.moeda(m.custoPecas)}</span>
+            <span class="muted">Custo de acessórios</span><span>−${F.moeda(m.custoAcessorios)}</span>
+            <span class="muted">Taxas da maquininha</span><span>−${F.moeda(m.taxas)}</span>
+            <span class="muted">Comissões</span><span>−${F.moeda(m.comissoes)}</span>
+            <span class="tot">Lucro estimado</span><span class="tot ${m.lucro >= 0 ? 'txt-ok' : 'txt-danger'}">${F.moeda(m.lucro)}</span>
+          </div><div class="xs muted mt">Não inclui despesas fixas (aluguel, energia…). Veja o resultado completo em Financeiro.</div></div></div>
+      </div>
+
+      <div class="pn-row">
+        <div class="card"><div class="card-h"><h3>Ranking de modelos</h3><span class="sub">OS dos últimos 90 dias</span></div>
+          <div class="table-wrap"><table class="t rank-t"><thead><tr><th>Modelo</th><th class="r">OS</th><th class="hide-sm">Defeito + comum</th><th class="r">Faturou</th><th class="r">Margem</th><th class="r">Retorno</th></tr></thead><tbody>
+          ${rank.map(r => { const bom = r.margem != null && r.margem >= 55 && r.taxaRetorno < 10, ruim = (r.margem != null && r.margem < 40) || r.taxaRetorno >= 20; return `<tr class="${bom ? 'good' : ruim ? 'bad' : ''}"><td><b>${e(r.modelo)}</b></td><td class="r">${r.n}</td><td class="hide-sm">${e(r.defeito)}</td><td class="r">${F.moeda(r.fat)}</td><td class="r ${r.margem == null ? '' : r.margem >= 55 ? 'good' : r.margem < 40 ? 'bad' : ''}">${r.margem == null ? '—' : F.pct(r.margem)}</td><td class="r ${r.taxaRetorno >= 20 ? 'bad' : ''}">${F.pct(r.taxaRetorno)}</td></tr>`; }).join('')}
+          </tbody></table></div></div>
+        <div class="card"><div class="card-h"><h3>Radar de ruptura</h3><span class="sub">abaixo do mínimo, por giro</span><button class="btn sm primary" style="margin-left:auto" id="pn-cot">${icon('doc', 14)} Gerar lista de cotação</button></div>
+          <div class="table-wrap"><table class="t"><thead><tr><th>Item</th><th class="r">Atual</th><th class="r">Mín.</th><th class="r">Saídas 30d</th></tr></thead><tbody>
+          ${ruptura.map(x => `<tr class="click" data-rup="${x.item.id}" data-tp="${x.itemTipo}"><td>${e(x.item.nome)}<div class="sub">${x.itemTipo === 'peca' ? 'Peça · ' + e(x.item.qualidade) : 'Acessório'} · ${e((DB.fornecedor(x.item.fornecedorId) || {}).nome || 'sem fornecedor')}</div></td><td class="r ${x.atual <= 0 ? 'txt-danger strong' : 'txt-warn strong'}">${x.atual}</td><td class="r">${x.item.minimo}</td><td class="r">${x.giro}</td></tr>`).join('') || `<tr><td colspan="4">${UI.empty('Nada abaixo do mínimo.', 'check')}</td></tr>`}
+          </tbody></table></div></div>
+      </div>
+
+      <div class="pn-row r2">
+        <div class="card"><div class="card-h"><h3>Desempenho técnico</h3><span class="sub">${rotuloPer}</span></div>
+          <div class="table-wrap"><table class="t"><thead><tr><th>Técnico</th><th class="r">Concl.</th><th class="r">No prazo</th><th class="r">Retornos</th><th class="r">Comissão</th></tr></thead><tbody>
+          ${tecs.map(t => `<tr><td>${UI.avatar(t.t.nome, 'sm p-tecnico')} ${e(t.t.nome)}<div class="sub">${t.abertas} na fila${t.tempoMedioH != null ? ' · ' + F.num(t.tempoMedioH, 1) + 'h/reparo' : ''}</div></td><td class="r">${t.concluidas}</td><td class="r ${t.pctPrazo != null && t.pctPrazo < 80 ? 'txt-danger' : ''}">${t.pctPrazo == null ? '—' : F.pct(t.pctPrazo)}</td><td class="r ${t.retornos > 1 ? 'txt-danger strong' : ''}">${t.retornos}</td><td class="r">${F.moeda(t.comissao)}</td></tr>`).join('')}
+          </tbody></table></div></div>
+        <div class="card"><div class="card-h"><h3>Seminovos</h3><a class="btn sm ghost" style="margin-left:auto" href="#/seminovos">Ver todos ${icon('arrowRight', 14)}</a></div>
+          <div class="semi-grid mt-s">
+            <div class="mini"><small>Na vitrine</small><b>${sn.aVenda}</b><span class="xs muted"> · ${sn.emRevisao} em revisão</span></div>
+            <div class="mini"><small>Capital investido</small><b>${F.moeda(sn.investido)}</b></div>
+            <div class="mini"><small>Lucro previsto</small><b class="txt-ok">${F.moeda(sn.lucroPrevisto)}</b></div>
+            <div class="mini"><small>Compras · trocas no mês</small><b>${sn.comprasMes} · ${sn.trocasMes}</b></div>
+            ${sn.parados.slice(0, 2).map(x => `<div class="mini click" data-ap="${x.id}" style="grid-column:1/-1;border-color:var(--warn)"><small class="txt-warn">Parado há ${DB.diasAVenda(x)} dias</small><span class="small"><b style="font-size:13.5px">${e(DB.descAparelho(x))}</b> · ${F.moeda(x.preco)}</span></div>`).join('')}
+          </div></div>
+      </div>
+
+      <div class="pn-row r2">
+        <div class="card"><div class="card-h"><h3>Últimas vendas</h3><a class="btn sm ghost" style="margin-left:auto" href="#/caixa">Caixa ${icon('arrowRight', 14)}</a></div>
+          <div class="list mt-s">${ultimas.map(v => `<div class="li click" data-vd="${v.id}"><span class="li-ico tone-green">${icon('receipt', 15)}</span><div class="li-main"><b>#${v.num} · ${e(v.clienteId ? DB.nomeCliente(v.clienteId) : 'Consumidor')}</b><span>${F.dataHora(v.dt)} · ${e(v.itens.map(l => l.desc).join(', ')).slice(0, 70)} · ${e(DB.nomeUsuario(v.vendedorId))}</span></div>${v.status === 'cancelada' ? UI.badge('cancelada') : `<b>${F.moeda(v.total)}</b>`}</div>`).join('')}</div></div>
+        <div class="card"><div class="card-h"><h3>Contas a vencer</h3><span class="sub">próximos 7 dias</span><a class="btn sm ghost" style="margin-left:auto" href="#/financeiro?aba=contas">Contas ${icon('arrowRight', 14)}</a></div>
+          <div class="list mt-s">${contas.length ? contas.map(c => { const s = DB.situacaoConta(c); return `<a class="li click" href="#/financeiro?aba=contas${s === 'vencida' ? '&f=vencidas' : ''}"><span class="li-ico ${s === 'vencida' ? 'tone-red' : s === 'vence_hoje' ? 'tone-warn' : 'tone-blue'}">${icon('calendar', 15)}</span><div class="li-main"><b>${e(c.desc)}</b><span>${s === 'vencida' ? 'venceu' : 'vence'} ${F.data(c.vencimento)}</span></div><b>${F.moeda(c.valor)}</b></a>`; }).join('') : UI.empty('Nada vencendo nos próximos dias.', 'check')}</div></div>
+      </div>
+      <div class="dl-sign">Inteligência de dados por <img src="assets/dl-icon.png" alt=""><b>datalyse</b></div>`;
+
+
+    UI.multiBar($('#pn-areas'), dias.map(d => ({ label: F.dataCurta(d.dia).slice(0, 5), sub: F.diaSemanaCurto(d.dia) + ' ' + F.data(d.dia), valores: d })),
+      Object.keys(AREA_COR).map(k => ({ key: k, label: DB.AREAS[k], color: AREA_COR[k] })), { height: 220 });
+    $$('[data-per]', root).forEach(b => b.onclick = () => { per = b.dataset.per; if (per === 'custom' && !custom) custom = { de: F.addDias(H, -29), ate: H }; App.refresh(); });
+    if (per === 'custom') ['#pc-de', '#pc-ate'].forEach(s => $(s).onchange = () => { const de = $('#pc-de').value, ate = $('#pc-ate').value; if (de && ate && de <= ate) { custom = { de, ate }; App.refresh(); } else UI.toast('Período inválido.', 'err'); });
+    $$('[data-al]', root).forEach(x => { const go = () => { const it = al[+x.dataset.al]; if (it.novo) DB.marcarEventosLidos(); App.go(it.go[0], it.go[1]); }; x.onclick = go; x.onkeydown = ev => { if (ev.key === 'Enter') go(); }; });
+    Pages.assistencia.ligarCards(root);
+    $('#pn-cot').onclick = () => Pages.estoque.cotacao();
+    $$('[data-rup]', root).forEach(tr => tr.onclick = () => App.go('estoque', { aba: tr.dataset.tp === 'peca' ? 'pecas' : 'acessorios', q: (DB.itemEstoque(tr.dataset.tp, tr.dataset.rup) || {}).nome }));
+    $$('[data-ap]', root).forEach(x => x.onclick = () => Pages.seminovos.ficha(x.dataset.ap));
+    $$('[data-vd]', root).forEach(x => x.onclick = () => Pages.vender.verVenda(x.dataset.vd));
   }
 
-  function titulo(r, ant, mt, atual) {
-    const nm = F.mesAno(mes).split(' ')[0];
-    if (!ant.fat) return atual && mt.falta > 0 ? `${nm}: <span class="g">${F.moeda(r.fat)}</span> faturados. Faltam <span class="g">${F.moeda(mt.falta)}</span> para a meta.` : `${nm}: <span class="g">${F.moeda(r.fat)}</span> faturados.`;
-    const p = (r.fat - ant.fat) / ant.fat * 100;
-    const comp = `${nm} está <span class="g">${F.num(Math.abs(p), 0)}% ${p >= 0 ? 'acima' : 'abaixo'}</span> do mês anterior`;
-    if (mt.pct >= 100) return comp + '. <span class="g">Meta batida!</span>';
-    return atual ? comp + `. Faltam <span class="g">${F.moeda(mt.falta)}</span> para a meta.` : comp + '.';
+  // ======================================================================== Atendente
+  function atendente(root) {
+    const H = DB.hoje(), U = DB.U;
+    const prontos = DB.S.os.filter(o => o.status === 'pronto' && !o.interna).sort((a, b) => (DB.ultimaEntrada(a, 'pronto') || a.dt).localeCompare(DB.ultimaEntrada(b, 'pronto') || b.dt));
+    const aguard = DB.S.os.filter(o => o.status === 'orcamento');
+    const vencem = DB.osAbertas().filter(o => !o.interna && o.status !== 'pronto' && o.previsao <= H).sort((a, b) => a.previsao.localeCompare(b.previsao));
+    const vitrine = DB.S.aparelhos.filter(a => a.status === 'a_venda').sort((a, b) => a.preco - b.preco);
+    const falta = DB.abaixoMinimo().filter(x => x.itemTipo === 'acessorio');
+    const minhas = DB.vendasOk(H, H).filter(v => v.vendedorId === U.id);
+    const com = (DB.comissoes(H.slice(0, 8) + '01', H)[U.id] || { valor: 0 }).valor;
+    const md = H.slice(5);
+    const aniv = DB.S.clientes.filter(c => c.nascimento && c.nascimento.slice(5) === md);
+    const cx = DB.caixaAberto();
+    root.innerHTML = `
+      <div class="page-h"><div><h2 style="margin:0">${saudacao()}, ${e(F.primeiro(U.nome))}!</h2><div class="muted small">${F.dataLonga(H)} · ${cx ? 'caixa aberto' : '<a href="#/caixa">o caixa está fechado: abrir agora</a>'}</div></div></div>
+      <div class="kpis">
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('check', 16)}</span>Prontos p/ retirada</div><div class="kpi-value">${prontos.length}</div><div class="kpi-foot">avise os clientes</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('message', 16)}</span>Orçamentos aguardando</div><div class="kpi-value">${aguard.length}</div><div class="kpi-foot">reenvie se demorar</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">${icon('receipt', 16)}</span>Minhas vendas hoje</div><div class="kpi-value">${minhas.length}</div><div class="kpi-foot">${F.moeda(minhas.reduce((s, v) => s + v.total, 0))} vendidos</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('percent', 16)}</span>Minha comissão no mês</div><div class="kpi-value">${F.moeda(com)}</div><div class="kpi-foot">${U.comissaoVendaPct}% sobre as suas vendas</div></div>
+      </div>
+      <div class="pn-row r2">
+        <div class="card"><div class="card-h"><h3>Prontos para retirada</h3><span class="sub">mais antigos primeiro</span></div>
+          <div class="list mt-s">${prontos.map(o => { const d = F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H); return `<div class="li click" data-os="${o.id}"><span class="li-ico ${d > DB.S.cfg.alertas.prontoDias ? 'tone-red' : 'tone-green'}">${icon('phone2', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · pronto há ${d} dia(s)${o.semReparo ? ' · devolução' : ''} · ${F.moeda(DB.valorOS(o))}</span></div><button class="btn sm wa" data-wa="${o.id}">${icon('message', 13)}<span class="hide-sm"> Avisar</span></button></div>`; }).join('') || UI.empty('Nenhum aparelho esperando retirada.', 'check')}</div></div>
+        <div class="card"><div class="card-h"><h3>Orçamentos aguardando resposta</h3></div>
+          <div class="list mt-s">${aguard.map(o => `<div class="li click" data-os="${o.id}"><span class="li-ico tone-blue">${icon('message', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · ${F.moeda(DB.valorOS(o))} · enviado ${o.orcamento.enviadoEm ? F.haQuanto(o.orcamento.enviadoEm) : '—'}</span></div><button class="btn sm wa" data-reenviar="${o.id}">${icon('message', 13)}<span class="hide-sm"> Reenviar</span></button></div>`).join('') || UI.empty('Nenhum orçamento pendente.', 'check')}</div></div>
+      </div>
+      <div class="pn-row r3">
+        <div class="card"><div class="card-h"><h3>OS que vencem hoje</h3></div>
+          <div class="list mt-s">${vencem.map(o => `<div class="li click" data-os="${o.id}"><span class="li-ico ${o.previsao < H ? 'tone-red' : 'tone-warn'}">${icon('clock', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.descOS(o))}</b><span>${DB.OS_ST[o.status]} · ${o.previsao < H ? 'atrasada desde ' + F.dataCurta(o.previsao) : 'previsão hoje'}</span></div></div>`).join('') || UI.empty('Nenhuma OS vencendo hoje.', 'check')}</div></div>
+        <div class="card"><div class="card-h"><h3>Aparelhos à venda</h3><a class="btn sm ghost" style="margin-left:auto" href="#/seminovos">Vitrine ${icon('arrowRight', 14)}</a></div>
+          <div class="list mt-s">${vitrine.slice(0, 7).map(a => `<div class="li click" data-ap="${a.id}"><span class="li-ico tone-cyan">${icon('phone2', 15)}</span><div class="li-main"><b>${e(DB.descAparelho(a))}</b><span>${e(a.cor)} · bateria ${a.bateriaSaude || '—'}% · ${e(a.condicao)}</span></div><b>${F.moeda(a.preco)}</b></div>`).join('') || UI.empty('Vitrine vazia.')}</div></div>
+        <div class="card"><div class="card-h"><h3>Acessórios em falta</h3></div>
+          <div class="list mt-s">${falta.map(x => `<div class="li"><span class="li-ico ${x.atual <= 0 ? 'tone-red' : 'tone-warn'}">${icon('package', 15)}</span><div class="li-main"><b>${e(x.item.nome)}</b><span>${x.atual} em estoque · mínimo ${x.item.minimo}</span></div></div>`).join('') || UI.empty('Tudo abastecido.', 'check')}
+          ${aniv.length ? `<div class="sec-t" style="padding:10px 18px 0">${icon('gift', 14)} Aniversariantes de hoje</div>${aniv.map(c => `<div class="li"><span class="li-ico tone-violet">${icon('gift', 15)}</span><div class="li-main"><b>${e(c.nome)}</b><span>${F.fone(c.telefone)}</span></div><button class="btn sm wa" data-aniv="${c.id}">${icon('message', 13)}</button></div>`).join('')}` : ''}</div></div>
+      </div>`;
+    $$('[data-os]', root).forEach(x => x.onclick = ev => { if (ev.target.closest('button')) return; Pages.assistencia.ficha(x.dataset.os); });
+    $$('[data-wa]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); const o = DB.os(b.dataset.wa); const d = F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H); UI.abrirWhats(DB.whatsOS(d > DB.S.cfg.alertas.prontoDias ? 'lembrete' : 'pronto', o)); });
+    $$('[data-reenviar]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); UI.abrirWhats(DB.whatsOS('orcamento', DB.os(b.dataset.reenviar))); });
+    $$('[data-ap]', root).forEach(x => x.onclick = () => Pages.seminovos.ficha(x.dataset.ap));
+    $$('[data-aniv]', root).forEach(b => b.onclick = () => { const c = DB.cliente(b.dataset.aniv); UI.abrirWhats(UI.whatsLink(c.telefone, `Feliz aniversário, ${F.primeiro(c.nome)}! 🎉 A equipe da ${DB.S.cfg.loja.nome} deseja um ótimo dia.`)); });
   }
-  function hojeHTML(ags) {
-    if (!DB.horarioDia(DB.hoje())) return UI.empty('Dia de folga. Descanse!', 'heart');
-    if (!ags.length) return `<div class="empty">${icon('calendar', 32)}<div>Nenhum horário hoje.</div><button class="btn sm mt" onclick="Pages.agenda.novo()">${icon('plus', 14)} Agendar</button></div>`;
-    return `<div class="list">${ags.map(a => { const c = DB.cliente(a.cliente_id), s = DB.servico(a.servico_id);
-      return `<div class="li click" data-ag="${a.id}"><span class="pn-hora">${a.hora}</span><div class="li-main"><b>${e(c.nome)}</b><span>${e(s.nome)} · ${F.moeda(a.status === 'concluido' ? a.total : a.preco)}</span></div>${UI.badge(a.status)}</div>`; }).join('')}</div>`;
-  }
-  function diasSemanaHTML(r) {
-    const tot = [0, 0, 0, 0, 0, 0, 0]; r.feitos.forEach(a => { tot[F.parseData(a.data).getDay()] += a.total; });
-    const max = Math.max(...tot, 1);
-    return `<div class="pn-dsem">${[1, 2, 3, 4, 5, 6].map(d => `<div><span>${F.DIAS_LONGOS[d].slice(0, 3)}</span><div class="pn-prog sm"><i style="width:${tot[d] / max * 100}%"></i></div><b>${F.moedaCurta(tot[d])}</b></div>`).join('')}</div>`;
+
+  // ======================================================================== Técnico
+  function tecnico(root) {
+    const U = DB.U, H = DB.hoje();
+    const minhas = DB.S.os.filter(o => o.tecnicoId === U.id && DB.OS_ABERTAS.includes(o.status));
+    const ord = l => l.sort((a, b) => (b.prioridade === 'urgente') - (a.prioridade === 'urgente') || a.previsao.localeCompare(b.previsao));
+    const fila = ord(minhas.filter(o => ['analise', 'aprovado', 'em_reparo'].includes(o.status)));
+    const urg = fila.filter(o => o.prioridade === 'urgente' || o.previsao <= H);
+    const reserv = [];
+    minhas.filter(o => o.status === 'em_reparo' && o.orcamento).forEach(o => o.orcamento.itens.filter(i => i.tipo === 'peca').forEach(i => reserv.push({ o, i })));
+    const com = (DB.comissoes(H.slice(0, 8) + '01', H)[U.id] || { valor: 0, baseServico: 0 });
+    const concl = DB.desempenhoTecnicos(H.slice(0, 8) + '01', H).find(t => t.t.id === U.id) || {};
+    const COLS = Pages.assistencia.COLS;
+    root.innerHTML = `
+      <div class="page-h"><div><h2 style="margin:0">${saudacao()}, ${e(F.primeiro(U.nome))}!</h2><div class="muted small">${fila.length} OS na sua bancada · ${urg.length} urgente(s) ou vencendo</div></div>
+        <button class="btn primary" id="tc-nova" style="margin-left:auto">${icon('plus', 16)} Nova OS <span class="kbd-in">F2</span></button></div>
+      <div class="kpis">
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-warn">${icon('bolt', 16)}</span>Urgentes / vencendo</div><div class="kpi-value">${urg.length}</div><div class="kpi-foot">no topo da fila</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">${icon('tool', 16)}</span>Na bancada</div><div class="kpi-value">${fila.length}</div><div class="kpi-foot">${minhas.filter(o => o.status === 'aguardando_peca').length} aguardando peça</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('check', 16)}</span>Concluídas no mês</div><div class="kpi-value">${concl.concluidas || 0}</div><div class="kpi-foot">${concl.pctPrazo == null ? '' : F.pct(concl.pctPrazo) + ' no prazo'}</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('percent', 16)}</span>Minha comissão no mês</div><div class="kpi-value">${F.moeda(com.valor)}</div><div class="kpi-foot">${U.comissaoServicoPct}% da mão de obra</div></div>
+      </div>
+      ${urg.length ? `<div class="card mb"><div class="card-h"><h3>${icon('bolt', 16)} Urgentes no topo</h3></div><div class="kb-list" style="padding:12px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">${urg.map(o => Pages.assistencia.cardOS(o, { compacto: false })).join('')}</div></div>` : ''}
+      <div class="kb mb">${COLS.map(c => { const l = ord(minhas.filter(o => c.st.includes(o.status))); return `<div class="kb-col"><div class="kb-h" style="--c:${c.c}"><i></i>${c.label}<span class="n">${l.length}</span></div><div class="kb-list">${l.map(o => Pages.assistencia.cardOS(o, { colId: c.id, compacto: true })).join('') || '<div class="kb-empty">—</div>'}</div></div>`; }).join('')}</div>
+      <div class="card"><div class="card-h"><h3>Peças reservadas para você</h3><span class="sub">saem do estoque quando concluir o reparo</span></div>
+        <div class="list mt-s">${reserv.map(({ o, i }) => `<div class="li click" data-os="${o.id}"><span class="li-ico tone-violet">${icon('package', 15)}</span><div class="li-main"><b>${e(i.desc)} × ${i.qtd}</b><span>OS #${o.num} · ${e(DB.descOS(o))} · ${e((DB.peca(i.pecaId) || {}).localizacao || '')}</span></div></div>`).join('') || UI.empty('Nenhuma peça reservada agora.', 'package')}</div></div>`;
+    Pages.assistencia.ligarCards(root);
+    $$('.li[data-os]', root).forEach(x => x.onclick = () => Pages.assistencia.ficha(x.dataset.os));
+    $('#tc-nova').onclick = () => Pages.assistencia.nova();
   }
 
   return { title: 'Painel', render };
