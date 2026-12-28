@@ -11,7 +11,8 @@ window.App = (function () {
     { id: 'caixa', label: 'Caixa', icon: 'wallet', perm: 'caixa' },
     { id: 'financeiro', label: 'Financeiro', icon: 'chart', perm: 'financeiro' },
     { id: 'ajustes', label: 'Ajustes', icon: 'settings', perm: 'ajustes' },
-    { id: 'aprovar', label: 'Aprovação do orçamento', publico: true }
+    { id: 'aprovar', label: 'Aprovação do orçamento', publico: true },
+    { id: 'acompanhar', label: 'Acompanhe seu conserto', publico: true }
   ];
   let atual = null;
   const permitida = r => r.publico || !r.perm || DB.pode(r.perm);
@@ -19,6 +20,7 @@ window.App = (function () {
   function parseHash() {
     let h = location.hash.replace(/^#\/?/, '');
     if (h.startsWith('aprovar/')) return { rota: 'aprovar', params: { token: h.slice(8).split('?')[0] } };
+    if (h.startsWith('acompanhar/')) return { rota: 'acompanhar', params: { token: h.slice(11).split('?')[0] } };
     const [rota, qs] = h.split('?');
     const params = {};
     new URLSearchParams(qs || '').forEach((v, k) => { params[k] = v; });

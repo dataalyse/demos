@@ -106,8 +106,15 @@ window.F = (function () {
   }
   function primeiro(nome) { return String(nome || '').split(' ')[0]; }
 
+  // Token aleatório e difícil de adivinhar (links públicos da OS)
+  function token(n = 14) {
+    const a = new Uint8Array(n);
+    try { crypto.getRandomValues(a); } catch (err) { for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256); }
+    return Array.from(a, b => (b % 36).toString(36)).join('');
+  }
+
   return {
-    moeda, moedaCurta, num, pct, data, dataCurta, dataHora, hora, hojeISO, isoDate, addDias, addMeses,
+    token, moeda, moedaCurta, num, pct, data, dataCurta, dataHora, hora, hojeISO, isoDate, addDias, addMeses,
     parseData, diasEntre, diaLocal, diaSemanaCurto, DIAS_LONGOS, dataLonga, mesAno, haQuanto, horasDesde,
     parseNum, r2, forma, FORMAS, fone, whats: fone, doc, imei, esc, semAcento, iniciais, primeiro, pad
   };

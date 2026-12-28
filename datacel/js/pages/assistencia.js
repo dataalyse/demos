@@ -15,13 +15,13 @@ Pages.assistencia = (function () {
   // ------------------------------------------------------------ cartão (usado também no painel)
   function cardOS(o, { compacto = false, colId } = {}) {
     const H = DB.hoje(), tec = DB.usuario(o.tecnicoId), cfg = DB.S.cfg.alertas;
-    const semValor = DB.U.perfil === 'tecnico';
+    const semValor = DB.U.perfil === 'tecnico', fala = DB.pode('mensagemCliente');
     const col = colId || (COLS.find(c => c.st.includes(o.status)) || {}).id;
     const late = o.status === 'analise' && F.horasDesde(o.dt) > cfg.analiseHoras;
     const desde = DB.desdeStatus(o);
     const diasPronto = o.status === 'pronto' ? F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H) : 0;
     let ext = '';
-    if (col === 'orcamento') ext = `${!semValor ? `<div class="ext">Orçamento de <b>${F.moeda(DB.valorOS(o))}</b> · enviado ${o.orcamento && o.orcamento.enviadoEm ? F.haQuanto(o.orcamento.enviadoEm) : '—'}</div>` : ''}<div class="acts"><button class="btn sm wa" data-reenviar="${o.id}">${icon('message', 13)} Reenviar no WhatsApp</button></div>`;
+    if (col === 'orcamento') ext = `${!semValor ? `<div class="ext">Orçamento de <b>${F.moeda(DB.valorOS(o))}</b> · enviado ${o.orcamento && o.orcamento.enviadoEm ? F.haQuanto(o.orcamento.enviadoEm) : '—'}</div>` : ''}${fala ? `<div class="acts"><button class="btn sm wa" data-reenviar="${o.id}">${icon('message', 13)} Reenviar no WhatsApp</button></div>` : ''}`;
     else if (col === 'aguardando_peca') ext = `<div class="ext peca">${icon('package', 12)} ${e((o.pecasAguardando[0] || {}).desc || 'Peça')}${o.pecasAguardando.length > 1 ? ' +' + (o.pecasAguardando.length - 1) : ''}<br>Chega ${o.pecasAguardando[0] ? F.dataCurta(o.pecasAguardando[0].previsao) : '—'}</div>`;
     else if (col === 'pronto') ext = semValor ? `<div class="ext">Pronto há ${diasPronto} dia(s)</div>` : `<div class="ext money">${o.semReparo ? 'Devolução' : 'A receber'}: ${F.moeda(DB.valorOS(o))} · parado há ${diasPronto} dia(s)</div>`;
     else if (col === 'em_reparo' && o.status === 'aprovado') ext = `<div class="ext">Aprovado · na fila da bancada</div>`;
@@ -166,6 +166,7 @@ Pages.assistencia = (function () {
     if (!r) return;
     App.refresh();
     if (r.interna) { UI.toast('Revisão concluída: o custo das peças foi somado ao aparelho.'); return; }
+    if (!DB.pode('mensagemCliente')) { UI.toast(`OS #${r.num} pronta para retirada. A loja avisa o cliente.`); return; }
     const m = UI.modal({ title: `OS #${r.num} pronta para retirada`, size: 'sm', body: `<div class="sucesso"><div class="success-ring">${icon('check', 34)}</div><p>Avise o cliente que o aparelho está pronto.</p></div>`,
       footer: `<button class="btn" data-close>Depois</button><button class="btn wa" data-ok>${icon('message', 15)} Avisar no WhatsApp</button>` });
     $('[data-ok]', m.el).onclick = () => { UI.abrirWhats(DB.whatsOS('pronto', r)); m.close(); };
@@ -262,9 +263,9 @@ Pages.assistencia = (function () {
       if (App.atual && ['assistencia', 'painel', 'seminovos'].includes(App.atual.id)) App.refresh(); else App.go('assistencia');
       if (interna) { UI.toast(`OS interna #${o.num} aberta para ${DB.nomeUsuario(o.tecnicoId)}.`); return; }
       const s = UI.modal({ title: `OS #${o.num} aberta`, size: 'sm', body: `<div class="sucesso"><div class="success-ring">${icon('check', 34)}</div><h3>OS nº ${o.num}</h3><p class="muted">${e(DB.nomeCliente(o.clienteId))} · ${e(DB.descOS(o))}<br>Técnico: ${e(DB.nomeUsuario(o.tecnicoId))} · previsão ${F.data(o.previsao)}</p></div>`,
-        footer: `<button class="btn" data-abrir>Abrir OS</button><button class="btn" data-print>${icon('printer', 15)} Imprimir via do cliente</button><button class="btn wa" data-wa>${icon('message', 15)} Avisar no WhatsApp</button>` });
+        footer: `<button class="btn" data-abrir>Abrir OS</button><button class="btn" data-print>${icon('printer', 15)} Imprimir via do cliente</button>${DB.pode('mensagemCliente') ? `<button class="btn wa" data-wa>${icon('message', 15)} Avisar no WhatsApp</button>` : ''}` });
       $('[data-print]', s.el).onclick = () => Print.abrir(`Via do cliente · OS #${o.num}`, Print.viaOS(o));
-      $('[data-wa]', s.el).onclick = () => UI.abrirWhats(DB.whatsOS('recebido', o));
+      if ($('[data-wa]', s.el)) $('[data-wa]', s.el).onclick = () => UI.abrirWhats(DB.whatsOS('recebido', o));
       $('[data-abrir]', s.el).onclick = () => { s.close(); ficha(o.id); };
     };
   }
@@ -273,24 +274,24 @@ Pages.assistencia = (function () {
   function ficha(id) {
     const o = DB.os(id); if (!o) return;
     UI.fecharTodos();
-    const c = DB.cliente(o.clienteId), tec = DB.U.perfil === 'tecnico', adm = DB.pode('custo');
+    const c = DB.cliente(o.clienteId), tec = DB.U.perfil === 'tecnico', adm = DB.pode('custo'), fala = DB.pode('mensagemCliente');
     const meu = !tec || o.tecnicoId === DB.U.id;
     const orc = o.orcamento;
     const H = DB.hoje();
     const acoes = [];
     const B = (k, txt, cls = '', ic) => acoes.push(`<button class="btn ${cls}" data-a="${k}">${ic ? icon(ic, 15) : ''}${txt}</button>`);
     if (o.status === 'analise') { if (o.garantiaDe || o.interna) { if (meu) B('reparo', 'Iniciar reparo', 'primary', 'tool'); } else B('orc', orc ? 'Editar orçamento' : 'Fazer orçamento', 'primary', 'edit'); }
-    if (o.status === 'orcamento') { B('wa_orc', 'Reenviar orçamento', 'wa', 'message'); B('link', 'Abrir link de aprovação', '', 'link'); if (!tec) { B('aprovar', 'Aprovar no balcão', 'ok', 'check'); B('recusar', 'Recusar', 'danger', 'x'); } B('orc', 'Editar orçamento', 'ghost', 'edit'); }
+    if (o.status === 'orcamento') { if (fala) B('wa_orc', 'Reenviar orçamento', 'wa', 'message'); B('link', 'Abrir link de aprovação', '', 'link'); if (!tec) { B('aprovar', 'Aprovar no balcão', 'ok', 'check'); B('recusar', 'Recusar', 'danger', 'x'); } B('orc', 'Editar orçamento', 'ghost', 'edit'); }
     if (o.status === 'aprovado' && meu) { B('reparo', 'Iniciar reparo', 'primary', 'tool'); B('peca', 'Aguardar peça', '', 'package'); }
-    if (o.status === 'aguardando_peca') { B('reparo', 'Peça chegou: iniciar reparo', 'primary', 'tool'); if (!tec) B('wa_peca', 'Avisar previsão', 'wa', 'message'); }
+    if (o.status === 'aguardando_peca') { B('reparo', 'Peça chegou: iniciar reparo', 'primary', 'tool'); if (fala) B('wa_peca', 'Avisar previsão', 'wa', 'message'); }
     if (o.status === 'em_reparo' && meu) { B('pronto', 'Concluir reparo', 'primary', 'check'); B('peca', 'Aguardar peça', '', 'package'); }
-    if (o.status === 'pronto' && !o.interna) { if (DB.pode('entregar')) B('entregar', 'Entregar e receber', 'primary', 'cart'); B('wa_pronto', 'Avisar no WhatsApp', 'wa', 'message'); }
+    if (o.status === 'pronto' && !o.interna) { if (DB.pode('entregar')) B('entregar', 'Entregar e receber', 'primary', 'cart'); if (fala) B('wa_pronto', 'Avisar no WhatsApp', 'wa', 'message'); }
     if (o.status === 'entregue' && !o.interna && !o.semReparo && o.garantiaAte && o.garantiaAte >= H) B('garantia', `Retorno em garantia (até ${F.dataCurta(o.garantiaAte)})`, '', 'shield');
     if (o.status === 'entregue' && o.vendaId && !o.semReparo && !tec) B('termo', 'Termo de garantia', 'ghost', 'doc');
     const pecasOS = orc ? orc.itens.filter(i => i.tipo === 'peca') : [];
     if (pecasOS.length && ['em_reparo', 'pronto', 'entregue'].includes(o.status)) B('rma', 'Peça com defeito (RMA)', 'ghost', 'undo');
 
-    const tl = o.historico.slice().reverse().map(h => `<div class="tl-i ${h.para === 'pronto' || h.para === 'entregue' ? 'ok' : ''}"><b>${DB.OS_ST[h.para] || h.para}</b><span>${F.dataHora(h.dt)} · ${e(DB.nomeUsuario(h.usuarioId))}</span>${h.obs ? `<div class="obs">${e(h.obs)}</div>` : ''}</div>`).join('');
+    const tl = o.historico.slice().reverse().map(h => `<div class="tl-i ${h.para === 'pronto' || h.para === 'entregue' ? 'ok' : ''}"><b>${DB.OS_ST[h.para] || h.para}</b><span>${F.dataHora(h.dt)} · ${h.cliente ? 'Cliente' : e(DB.nomeUsuario(h.usuarioId))}</span>${h.obs ? `<div class="obs">${e(h.obs)}</div>` : ''}</div>`).join('');
     const ck = Object.entries(o.checklistEntrada || {});
     const custo = DB.custoPecasOS(o);
     const msgs = Object.keys(DB.MSG_NOMES).filter(k => k !== 'orcamento' || o.orcamento);
@@ -315,7 +316,7 @@ Pages.assistencia = (function () {
               </dl>
             </div>
             <div class="card">
-              <div class="card-h"><h3>Orçamento</h3>${orc && orc.enviadoEm ? `<span class="sub">enviado ${F.dataHora(orc.enviadoEm)}</span>` : ''}${o.aprovacao && o.aprovacao.status !== 'pendente' ? `<span style="margin-left:auto">${UI.badge(o.aprovacao.status === 'aprovado' ? 'aceita' : 'recusada', o.aprovacao.status === 'aprovado' ? 'Aprovado' : 'Recusado')} <span class="xs muted">${{ link: 'pelo link', whatsapp: 'pelo WhatsApp', balcao: 'no balcão' }[o.aprovacao.canal] || ''}</span></span>` : ''}</div>
+              <div class="card-h"><h3>Orçamento</h3>${orc && orc.enviadoEm ? `<span class="sub">enviado ${F.dataHora(orc.enviadoEm)}</span>` : ''}${o.aprovacao && o.aprovacao.status !== 'pendente' ? `<span style="margin-left:auto">${UI.badge(o.aprovacao.status === 'aprovado' ? 'aceita' : 'recusada', o.aprovacao.status === 'aprovado' ? 'Aprovado' : 'Recusado')} <span class="xs muted">${DB.CANAIS[o.aprovacao.canal] || ''}</span></span>` : ''}</div>
               <div class="card-b">${orc && orc.itens.length ? `<table class="t"><thead><tr><th>Item</th><th class="r">Qtd</th>${tec ? '' : '<th class="r">Valor</th>'}${adm ? '<th class="r">Custo</th>' : ''}</tr></thead><tbody>
                 ${orc.itens.map(i => `<tr><td>${e(i.desc)}${i.tipo === 'peca' ? `<div class="sub">${e((DB.peca(i.pecaId) || {}).qualidade || '')} · ${DB.disponivel(i.pecaId)} livre(s) no estoque</div>` : '<div class="sub">mão de obra</div>'}</td><td class="r">${i.qtd}</td>${tec ? '' : `<td class="r">${F.moeda(i.valor * i.qtd)}</td>`}${adm ? `<td class="r muted">${F.moeda((i.custo || 0) * i.qtd)}</td>` : ''}</tr>`).join('')}
                 </tbody>${tec ? '' : `<tfoot><tr><td>Total${o.semReparo ? ' (não aprovado)' : ''}</td><td></td><td class="r">${F.moeda(orc.total)}</td>${adm ? `<td class="r">${F.moeda(custo)}</td>` : ''}</tr></tfoot>`}</table>
@@ -337,7 +338,9 @@ Pages.assistencia = (function () {
               </div>
             </div>
             <div class="card pad"><div class="sec-t">Linha do tempo</div><div class="timeline">${tl}</div></div>
-            ${c ? `<div class="card pad"><div class="sec-t">Mensagens de WhatsApp</div><div class="col" style="gap:6px">${msgs.map(k => `<button class="btn sm ghost" style="justify-content:flex-start" data-msg="${k}">${icon('message', 14)} ${DB.MSG_NOMES[k]}</button>`).join('')}</div></div>` : ''}
+            ${DB.osAcompanhavel(o) ? `<div class="card pad"><div class="sec-t">Área do cliente</div><p class="xs muted" style="margin:0 0 8px">Página pública para o cliente acompanhar o conserto, sem senha. Vai no QR code da via impressa.</p>
+              <div class="row wrap">${fala ? `<button class="btn sm" data-ac="copiar">${icon('copy', 14)} Link do cliente</button>` : ''}<button class="btn sm" data-ac="abrir">${icon('link', 14)} Abrir página do cliente</button></div></div>` : ''}
+            ${c && fala ? `<div class="card pad"><div class="sec-t">Mensagens de WhatsApp</div><div class="col" style="gap:6px">${msgs.map(k => `<button class="btn sm ghost" style="justify-content:flex-start" data-msg="${k}">${icon('message', 14)} ${DB.MSG_NOMES[k]}</button>`).join('')}</div></div>` : ''}
             <div class="card pad"><div class="sec-t">Impressão</div><div class="row wrap"><button class="btn sm" data-p="via">${icon('printer', 14)} Via da OS</button>${orc && !tec ? `<button class="btn sm" data-p="orc">${icon('printer', 14)} Orçamento</button>` : ''}</div></div>
           </div>
         </div>`
@@ -345,6 +348,7 @@ Pages.assistencia = (function () {
     const reabrir = () => { App.refresh(); ficha(o.id); };
     $$('[data-ed]', m.el).forEach(inp => inp.onchange = () => { if (UI.run(() => DB.editarOS(o.id, { [inp.dataset.ed]: inp.value }), 'OS atualizada.')) App.refresh(); });
     $$('[data-msg]', m.el).forEach(b => b.onclick = () => UI.abrirWhats(DB.whatsOS(b.dataset.msg, o)));
+    $$('[data-ac]', m.el).forEach(b => b.onclick = () => b.dataset.ac === 'copiar' ? UI.copiar(DB.linkAcompanhar(o), 'Link do cliente copiado! Cole no WhatsApp do cliente.') : window.open(DB.linkAcompanhar(o), '_blank'));
     $$('[data-p]', m.el).forEach(b => b.onclick = () => b.dataset.p === 'via' ? Print.abrir(`Via da OS #${o.num}`, Print.viaOS(o)) : Print.abrir(`Orçamento · OS #${o.num}`, Print.orcamento(o)));
     const cl = $('[data-cli]', m.el); if (cl) cl.onclick = ev => { ev.preventDefault(); Pages.clientes.ficha(cl.dataset.cli); };
     const im = $('[data-imei]', m.el); if (im) im.onclick = ev => { ev.preventDefault(); historicoAparelho(o.aparelho.imei); };
@@ -381,7 +385,7 @@ Pages.assistencia = (function () {
   // ------------------------------------------------------------ orçamento
   function orcamento(id) {
     const o = DB.os(id); if (!o) return;
-    const adm = DB.pode('custo'), atendente = DB.U.perfil === 'atendente', zero = o.garantiaDe || o.interna;
+    const adm = DB.pode('custo'), atendente = DB.U.perfil === 'atendente', zero = o.garantiaDe || o.interna, envia = zero || DB.pode('mensagemCliente');
     const compat = DB.pecasCompativeis(o.aparelho.modelo);
     const outras = DB.S.pecas.filter(p => !compat.includes(p));
     let itens = o.orcamento ? o.orcamento.itens.map(i => Object.assign({}, i)) : [];
@@ -400,7 +404,7 @@ Pages.assistencia = (function () {
         <div class="row wrap mt-s"><button class="btn sm" data-add="peca">${icon('package', 14)} Peça do estoque</button><button class="btn sm" data-add="mao_obra">${icon('tool', 14)} Mão de obra</button>
           <div class="field" style="margin-left:auto;flex-direction:row;align-items:center;gap:8px"><label for="orc-val">Validade</label><select class="select" id="orc-val" style="width:auto">${[3, 5, 7, 10, 15].map(d => `<option value="${d}" ${(o.orcamento ? o.orcamento.validadeDias : 7) === d ? 'selected' : ''}>${d} dias</option>`).join('')}</select></div></div>
         <div class="orc-tot"><div><div class="xs muted">Total para o cliente</div><b id="orc-total"></b></div>${adm ? '<div class="r small adm-only" id="orc-marg"></div>' : ''}</div>`,
-      footer: `<button class="btn" data-close>Cancelar</button><button class="btn" data-salvar>Salvar</button><button class="btn primary" data-enviar>${icon('message', 15)} ${zero ? 'Salvar e aprovar' : 'Enviar orçamento'}</button>`
+      footer: `${envia ? '' : '<span class="xs muted" style="margin-right:auto">O dono ou a atendente envia ao cliente.</span>'}<button class="btn" data-close>Cancelar</button><button class="btn ${envia ? '' : 'primary'}" data-salvar>${envia ? 'Salvar' : 'Salvar orçamento'}</button>${envia ? `<button class="btn primary" data-enviar>${icon('message', 15)} ${zero ? 'Salvar e aprovar' : 'Enviar orçamento'}</button>` : ''}`
     });
     const box = $('#orc-itens', m.el);
     const desenhar = () => {
@@ -432,7 +436,7 @@ Pages.assistencia = (function () {
     $$('[data-add]', m.el).forEach(b => b.onclick = () => { itens.push(b.dataset.add === 'peca' ? { tipo: 'peca', pecaId: null, desc: '', qtd: 1, valor: 0, custo: 0 } : { tipo: 'mao_obra', pecaId: null, desc: 'Mão de obra', qtd: 1, valor: zero ? 0 : 80, custo: 0 }); desenhar(); });
     const salvar = () => UI.run(() => DB.salvarOrcamento(o.id, { itens, validadeDias: +$('#orc-val', m.el).value, diagnostico: atendente ? undefined : $('[name=diag]', m.el).value }));
     $('[data-salvar]', m.el).onclick = () => { if (salvar()) { UI.toast('Orçamento salvo.'); m.close(); App.refresh(); ficha(o.id); } };
-    $('[data-enviar]', m.el).onclick = () => {
+    if (envia) $('[data-enviar]', m.el).onclick = () => {
       if (!salvar()) return;
       const r = UI.run(() => DB.enviarOrcamento(o.id));
       if (!r) return;

@@ -22,6 +22,11 @@ window.Print = (function () {
     return s + '</svg>';
   }
 
+  // QR code da área do cliente (gerado aqui mesmo, sem serviço externo)
+  function qrAcompanhar(o) {
+    return `<div class="doc-qr">${QR.svg(DB.linkAcompanhar(o), 104)}<div><b>Acompanhe seu conserto</b><span>Aponte a câmera do celular para o código. Você vê cada etapa, o orçamento e quando o aparelho fica pronto.</span><small>OS nº ${o.num}</small></div></div>`;
+  }
+
   // ------------------------------------------------------------ modelos
   function viaOS(o) {
     const c = DB.cliente(o.clienteId) || {};
@@ -41,6 +46,7 @@ window.Print = (function () {
       ${ck.length ? `<div class="doc-sec">Checklist de entrada</div><div class="doc-ck">${ck.map(([k, v]) => `<span>${e(k)}: <b>${CK_TXT[v] || v}</b></span>`).join('')}</div>` : ''}
       <div class="doc-sec">Acessórios deixados</div><div>${o.acessoriosDeixados.length ? e(o.acessoriosDeixados.join(', ')) : 'Nenhum'}</div>
       ${o.taxaDiagnostico ? `<div class="doc-sec">Taxa de diagnóstico</div><div>${F.moeda(o.taxaDiagnostico)} (cobrada se o orçamento for recusado)</div>` : ''}
+      ${DB.osAcompanhavel(o) ? qrAcompanhar(o) : ''}
       <hr>
       <div class="small-p">Termos: o orçamento tem validade de 7 dias. Aparelhos não retirados em 90 dias após o aviso de pronto poderão ser vendidos para cobrir custos (art. 1.275 do Código Civil). A loja não se responsabiliza por dados não salvos nem por chip e cartão não declarados. Serviço com garantia de ${DB.S.cfg.garantia.servicoDias} dias, que não cobre queda, contato com líquido, mau uso ou violação do selo.</div>
       ${assinatura(c.nome || 'Cliente')}
@@ -170,5 +176,5 @@ window.Print = (function () {
     return m;
   }
 
-  return { cabecalho, padraoSVG, viaOS, orcamento, comprovante, termoGarantia, termoAvaliacao, fechamentoCaixa, listaCotacao, imprimir, abrir };
+  return { cabecalho, padraoSVG, qrAcompanhar, viaOS, orcamento, comprovante, termoGarantia, termoAvaliacao, fechamentoCaixa, listaCotacao, imprimir, abrir };
 })();

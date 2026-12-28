@@ -525,3 +525,71 @@ a { color: var(--primary); }
 .search-trigger svg { flex: none; }
 .search-trigger kbd { white-space: nowrap; flex: none; }
 @media (max-width: 600px) { .card-h { flex-wrap: wrap; } .card-h .sub { order: 3; flex-basis: 100%; } }
+
+/* ------------------------------------------------------------- área do cliente (#/acompanhar) */
+.ac-sec { margin-top: 14px; padding: 18px 20px; }
+.ac-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 16px; }
+.ac-sec .apv-items { margin-top: 10px; }
+.ac-hl { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft), var(--shadow); }
+.ac-hl.ok { border-color: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft), var(--shadow); }
+.ac-datas { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
+.ac-datas > div { padding: 12px 20px; }
+.ac-datas > div + div { border-left: 1px solid var(--border); }
+.ac-datas small, .ac-now small { display: block; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.ac-datas b { font-size: 14.5px; }
+.ac-now { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; }
+.ac-now b { display: block; font-family: "Sora", sans-serif; font-size: 20px; margin: 2px 0; }
+.ac-now p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.ac-ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+.ac-now.st-aguardando_peca .ac-ico { background: var(--violet-soft, #ede9fe); color: #7c3aed; }
+.ac-now.st-analise .ac-ico, .ac-now.st-orcamento .ac-ico { background: var(--warn-soft); color: var(--warn); }
+.ac-now.st-pronto .ac-ico, .ac-now.st-entregue .ac-ico { background: var(--ok-soft); color: var(--ok); }
+.ac-now.sem .ac-ico { background: var(--surface-3); color: var(--ink-2); }
+.ac-tl { list-style: none; margin: 0; padding: 0; }
+.ac-tl li { position: relative; display: flex; gap: 12px; padding: 0 0 16px; }
+.ac-tl li:last-child { padding-bottom: 0; }
+.ac-tl li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 2px; width: 2px; background: var(--ok); }
+.ac-tl li.now::before, .ac-tl li.next::before { background: var(--border); }
+.ac-tl i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; }
+.ac-tl li.now i { background: var(--primary); box-shadow: 0 0 0 5px var(--primary-soft); }
+.ac-tl li.next i { background: var(--surface); border: 2px dashed var(--border); }
+.ac-tl b { display: block; font-size: 14.5px; line-height: 1.3; }
+.ac-tl span { font-size: 12.5px; color: var(--muted); }
+.ac-tl li.now b { color: var(--primary); }
+.ac-tl li.next b { color: var(--muted); font-weight: 600; }
+.ac-lbl { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 4px; }
+.ac-lbl:first-of-type { margin-top: 0; }
+.ac-txt { margin: 0; font-size: 14px; }
+.ac-ck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 6px; }
+.ac-ck span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 7px 9px; border-radius: 10px; font-size: 13px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.ac-ck span small { flex-basis: 100%; font-weight: 500; font-size: 11.5px; opacity: .85; padding-left: 18px; }
+.ac-ck span.bad { background: var(--danger-soft); color: var(--danger); }
+.ac-ck span.nt { background: var(--surface-3); color: var(--ink-2); }
+.ac-info { display: grid; gap: 10px; }
+.ac-info > div { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.ac-info > div > svg { flex: none; margin-top: 2px; color: var(--primary); }
+.ac-info b { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.ac-sec .pill.ok { background: var(--ok-soft); color: var(--ok); } .ac-sec .pill.bad { background: var(--danger-soft); color: var(--danger); }
+.ac-wa { margin-top: 14px; padding: 13px; font-size: 15px; border-radius: 14px; }
+.ac-sec .btn.block, .ac-form .btn.block { padding: 13px; font-size: 15px; border-radius: 14px; }
+.ac-loja { display: grid; gap: 7px; font-size: 13.5px; color: var(--ink-2); }
+.ac-loja h3 { margin-bottom: 4px; color: var(--ink); }
+.ac-loja > div { display: flex; gap: 8px; align-items: flex-start; }
+.ac-loja > div > svg { flex: none; margin-top: 2px; color: var(--muted); }
+.ac-form { display: grid; gap: 14px; }
+.ac-form .input { font-size: 16px; padding: 12px 14px; }
+.ac-dl { margin: 18px 0 8px; }
+.c { text-align: center; }
+@media (max-width: 600px) {
+  .ac-sec { padding: 16px; }
+  .ac-datas > div { padding: 10px 16px; }
+  .ac-now { padding: 14px 16px; }
+  .ac-now b { font-size: 18px; }
+}
+/* QR code na via impressa da OS */
+.doc-qr { display: flex; gap: 12px; align-items: center; margin-top: 10px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+.doc-qr svg { flex: none; }
+.doc-qr b { display: block; font-size: 1.1em; }
+.doc-qr span { display: block; font-size: .92em; color: #333; }
+.doc-qr small { display: block; margin-top: 3px; color: #555; }
+.pa-80mm .doc-qr { flex-direction: column; text-align: center; gap: 6px; border-style: dashed; }

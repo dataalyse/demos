@@ -2,7 +2,7 @@
 window.Pages = window.Pages || {};
 Pages.ajustes = (function () {
   const { icon, $, $$ } = UI, e = F.esc;
-  const VARS = ['{cliente}', '{aparelho}', '{os}', '{valor}', '{link}', '{previsao}', '{garantia}', '{loja}'];
+  const VARS = ['{cliente}', '{aparelho}', '{os}', '{valor}', '{link}', '{previsao}', '{garantia}', '{loja}', '{acompanhar}'];
 
   // Bloco de formulário que salva sozinho no botão
   function bloco(id, titulo, ico, sub, fields, extra = '') {
@@ -14,7 +14,8 @@ Pages.ajustes = (function () {
     const c = DB.S.cfg, L = c.loja, G = c.garantia, A = c.alertas, T = c.taxas, AV = c.avaliacao, FI = c.fiscal;
     const defs = {
       loja: [{ name: 'nome', label: 'Nome da loja', value: L.nome }, { name: 'cnpj', label: 'CNPJ', value: F.doc(L.cnpj) }, { name: 'endereco', label: 'Endereço', value: L.endereco, span: true },
-        { name: 'telefone', label: 'Telefone', value: F.fone(L.telefone) }, { name: 'whatsapp', label: 'WhatsApp', value: F.fone(L.whatsapp) }, { name: 'instagram', label: 'Instagram', value: L.instagram }],
+        { name: 'telefone', label: 'Telefone', value: F.fone(L.telefone) }, { name: 'whatsapp', label: 'WhatsApp', value: F.fone(L.whatsapp) }, { name: 'instagram', label: 'Instagram', value: L.instagram },
+        { name: 'horario', label: 'Horário de funcionamento', value: L.horario, span: true, hint: 'Aparece na área do cliente quando o aparelho está pronto.' }],
       regras: [{ name: 'servicoDias', label: 'Garantia de serviço (dias)', type: 'number', value: G.servicoDias }, { name: 'aparelhoDias', label: 'Garantia de aparelho (dias)', type: 'number', value: G.aparelhoDias },
         { name: 'limite', label: 'Desconto máximo da atendente (%)', type: 'number', value: c.limiteDescontoAtendente, hint: 'Acima disso, pede o PIN do dono.' },
         { name: 'analiseHoras', label: 'Alerta: OS em análise há mais de (horas)', type: 'number', value: A.analiseHoras }, { name: 'prontoDias', label: 'Alerta: pronto sem retirada há mais de (dias)', type: 'number', value: A.prontoDias },
@@ -50,7 +51,7 @@ Pages.ajustes = (function () {
 
     const ler = id => UI.lerCampos($(`#${id} form`), defs[id.replace('cf-', '')]);
     const salvar = (id, fn) => $(`[data-salvar="${id}"]`).onclick = () => { if (UI.run(() => fn(ler(id)), 'Ajustes salvos.')) App.refresh(); };
-    salvar('cf-loja', d => DB.salvarCfg('loja', { nome: d.nome.trim() || 'Datacel', cnpj: d.cnpj.replace(/\D/g, ''), endereco: d.endereco, telefone: d.telefone.replace(/\D/g, ''), whatsapp: d.whatsapp.replace(/\D/g, ''), instagram: d.instagram }));
+    salvar('cf-loja', d => DB.salvarCfg('loja', { nome: d.nome.trim() || 'Datacel', cnpj: d.cnpj.replace(/\D/g, ''), endereco: d.endereco, telefone: d.telefone.replace(/\D/g, ''), whatsapp: d.whatsapp.replace(/\D/g, ''), instagram: d.instagram, horario: d.horario.trim() }));
     salvar('cf-regras', d => {
       if ([d.servicoDias, d.aparelhoDias, d.analiseHoras, d.prontoDias, d.aparelhoParadoDias].some(x => !(x > 0))) DB.erro('Preencha os prazos com números maiores que zero.');
       if (!(d.limite >= 0 && d.limite <= 100)) DB.erro('O limite de desconto vai de 0 a 100%.');

@@ -24,7 +24,7 @@ window.Seed = (function () {
     const D = {
       versao: 1, gerado_em: H, alterado: false,
       cfg: {
-        loja: { nome: 'Datacel', cnpj: '32456789000154', ie: '87.654.32-1', im: '0123456', endereco: 'Rua Dr. Mário Ramos, 210 · Centro · Volta Redonda/RJ', telefone: '2433481200', whatsapp: '24998812000', instagram: '@datacel.vr' },
+        loja: { nome: 'Datacel', cnpj: '32456789000154', ie: '87.654.32-1', im: '0123456', endereco: 'Rua do Comércio, 120 · Centro · Angra dos Reis/RJ', telefone: '2433481200', whatsapp: '24998812000', instagram: '@datacel.angra', horario: 'Seg a sex, 9h às 18h · Sáb, 9h às 13h' },
         garantia: { aparelhoDias: 90, servicoDias: 90 },
         taxas: { pix: 0, dinheiro: 0, debito: 1.39, credito: 3.09, parcelado: { 2: 4.6, 3: 5.4, 4: 6.2, 5: 7.0, 6: 7.8, 7: 8.6, 8: 9.4, 9: 10.2, 10: 11.0, 11: 11.9, 12: 12.9 } },
         limiteDescontoAtendente: 10,
@@ -199,7 +199,7 @@ window.Seed = (function () {
     };
     const hist = (o, dt, de, para, usuarioId, obs) => { o.historico.push({ dt, de, para, usuarioId, obs: obs || '' }); o.status = para; };
     const mkOS = ({ dt, clienteIdx, modelo, defeito, tecnico, prioridade, previsao, cor, imeiOS, garantiaDe, interna, aparelhoId, defeitoTxt, taxa }) => {
-      const o = { id: id('os'), num: 0, dt, clienteId: interna ? null : CL(clienteIdx),
+      const o = { id: id('os'), num: 0, token: F.token(), dt, clienteId: interna ? null : CL(clienteIdx),
         aparelho: { marca: MARCA(modelo), modelo, cor: cor || pick(CORES), imei: imeiOS || (rnd() < .7 ? imei() : '') },
         senha: rnd() < .5 ? String(ri(100000, 999999)) : '', padraoDesenho: rnd() < .25 ? pick(['1-2-3-6-9', '1-4-7-8-9', '3-5-7', '1-5-9-6']) : '',
         defeitoRelatado: defeitoTxt || { 'Tela quebrada': 'Caiu e a tela trincou, touch falhando no canto.', 'Bateria viciada': 'Bateria descarrega muito rápido e desliga com 20%.', 'Não carrega': 'Só carrega com o cabo torto.', 'Câmera': 'Câmera embaçada e sem foco.', 'Botão': 'Botão de ligar afundado.', Software: 'Travando na logo depois de atualização.', Molhou: 'Caiu na água, não liga mais.', 'Sem áudio': 'Sem som nas ligações e no alto-falante.', 'Não liga': 'Apagou do nada e não liga mais.' }[defeito] || defeito,
@@ -267,11 +267,15 @@ window.Seed = (function () {
       hist(o, t2, 'orcamento', 'pronto', 'us_ana', 'Orçamento recusado · devolução sem reparo');
       entregues.push({ o, entregaH: 30 });
     });
-    // retornos em garantia (Bruno tem mais retornos)
-    const doTec = (tec, minOff, maxOff) => entregues.find(x => x.o.tecnicoId === tec && !x.o.semReparo && !x.o.garantiaDe && F.diasEntre(F.diaLocal(x.o.dt), H) >= minOff && F.diasEntre(F.diaLocal(x.o.dt), H) <= maxOff);
+    // retornos em garantia (Bruno tem mais retornos). Só em modelos com volume, para a taxa por modelo ficar realista (até 20%).
+    const reparosDoModelo = m => entregues.filter(x => !x.o.semReparo && !x.o.garantiaDe && x.o.aparelho.modelo === m).length;
+    const retornosModelo = {};
+    const doTec = (tec, minOff, maxOff) => entregues.find(x => x.o.tecnicoId === tec && !x.o.semReparo && !x.o.garantiaDe && F.diasEntre(F.diaLocal(x.o.dt), H) >= minOff && F.diasEntre(F.diaLocal(x.o.dt), H) <= maxOff
+      && reparosDoModelo(x.o.aparelho.modelo) >= 5 * ((retornosModelo[x.o.aparelho.modelo] || 0) + 1));
     [[-38, TEC.bru, 45, 59], [-9, TEC.bru, 20, 40], [-4, TEC.raf, 15, 50]].forEach(([off, tec, a, b]) => {
       const orig = doTec(tec, a, b); if (!orig) return;
       const oo = orig.o;
+      retornosModelo[oo.aparelho.modelo] = (retornosModelo[oo.aparelho.modelo] || 0) + 1;
       const o = mkOS({ dt: ts(off, 11, 10), clienteIdx: D.clientes.findIndex(c => c.id === oo.clienteId), modelo: oo.aparelho.modelo, defeito: oo.defeitos[0], tecnico: oo.tecnicoId, cor: oo.aparelho.cor, imeiOS: oo.aparelho.imei, garantiaDe: oo.id, defeitoTxt: 'Retorno: o mesmo defeito voltou depois do reparo.' });
       ciclo(o, { aprovarH: 1, reparoH: 3, prontoH: 20, garantia: true });
       entregues.push({ o, entregaH: 26, garantia: true });

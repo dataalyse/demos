@@ -21,7 +21,7 @@ window.DB = (function () {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        if (d && d.versao === VERSAO && (d.alterado || d.gerado_em === hoje())) { S = d; return; }
+        if (d && d.versao === VERSAO && (d.alterado || d.gerado_em === hoje())) { S = d; if (migrar()) salvar(); return; }
       }
     } catch (e) { /* sem armazenamento */ }
     S = Seed.gerar(); salvar();
@@ -30,6 +30,16 @@ window.DB = (function () {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.warn('Não foi possível salvar.', e); }
   }
   function mudou() { S.alterado = true; salvar(); }
+  // Dados salvos antes desta versão: token de acompanhamento nas OS e novos dados da loja
+  function migrar() {
+    let m = false;
+    S.os.forEach(o => { if (!o.token) { o.token = F.token(); m = true; } });
+    const L = S.cfg.loja;
+    if (L.endereco === 'Rua Dr. Mário Ramos, 210 · Centro · Volta Redonda/RJ') { L.endereco = 'Rua do Comércio, 120 · Centro · Angra dos Reis/RJ'; m = true; }
+    if (L.instagram === '@datacel.vr') { L.instagram = '@datacel.angra'; m = true; }
+    if (L.horario == null) { L.horario = 'Seg a sex, 9h às 18h · Sáb, 9h às 13h'; m = true; }
+    return m;
+  }
 
   // ------------------------------------------------------------ usuários, sessão e permissões
   const PERFIS = { adm: 'Dono (ADM)', atendente: 'Atendente', tecnico: 'Técnico' };
@@ -37,7 +47,8 @@ window.DB = (function () {
     painelCompleto: ['adm'], custo: ['adm'], vender: ['adm', 'atendente'], abrirOS: ['adm', 'atendente', 'tecnico'],
     orcamento: ['adm', 'atendente', 'tecnico'], moverOS: ['adm', 'atendente', 'tecnico'], entregar: ['adm', 'atendente'],
     avaliar: ['adm', 'atendente'], checklistTecnico: ['adm', 'atendente', 'tecnico'], estoqueEditar: ['adm'],
-    caixa: ['adm', 'atendente'], financeiro: ['adm'], cancelarVenda: ['adm'], ajustes: ['adm'], descontoLivre: ['adm']
+    caixa: ['adm', 'atendente'], financeiro: ['adm'], cancelarVenda: ['adm'], ajustes: ['adm'], descontoLivre: ['adm'],
+    mensagemCliente: ['adm', 'atendente']   // quem fala com o cliente (WhatsApp, link do cliente)
   };
   const usuario = id => S.usuarios.find(u => u.id === id);
   const usuariosAtivos = () => S.usuarios.filter(u => u.ativo !== false);
@@ -137,11 +148,16 @@ window.DB = (function () {
   const maoDeObraOS = o => o.semReparo || !o.orcamento ? 0 : o.orcamento.itens.filter(i => i.tipo === 'mao_obra').reduce((s, i) => s + i.valor * i.qtd, 0);
   const custoPecasOS = o => !o.orcamento || o.semReparo ? 0 : o.orcamento.itens.filter(i => i.tipo === 'peca').reduce((s, i) => s + (i.custo || 0) * i.qtd, 0);
 
-  function status(o, para, obs) {
+  // pelo: 'cliente' quando a ação veio do link ou da área do cliente (sem usuário da loja)
+  function status(o, para, obs, pelo) {
     const de = o.status;
     o.status = para;
-    o.historico.push({ dt: agoraISO(), de, para, usuarioId: U ? U.id : null, obs: obs || '' });
+    const h = { dt: agoraISO(), de, para, usuarioId: pelo === 'cliente' || !U ? null : U.id, obs: obs || '' };
+    if (pelo === 'cliente') h.cliente = true;
+    o.historico.push(h);
   }
+  const CANAIS = { link: 'pelo link', cliente: 'pela área do cliente', whatsapp: 'pelo WhatsApp', balcao: 'no balcão' };
+  const doCliente = canal => canal === 'link' || canal === 'cliente';
   function checarDono(o) {
     if (U && U.perfil === 'tecnico' && o.tecnicoId !== U.id) erro(`A OS #${o.num} está com ${nomeUsuario(o.tecnicoId)}. Técnicos só movem as OS deles.`);
   }
@@ -165,7 +181,7 @@ window.DB = (function () {
       clienteId = orig.clienteId;
     }
     const o = {
-      id: uid('os'), num: S.seq.os++, dt: agoraISO(), clienteId,
+      id: uid('os'), num: S.seq.os++, token: F.token(), dt: agoraISO(), clienteId,
       aparelho: { marca: ap.marca || marcaDoModelo(ap.modelo), modelo: String(ap.modelo).trim(), cor: ap.cor || '', imei: String(ap.imei || '').replace(/\D/g, '') },
       senha: d.senha || '', padraoDesenho: d.padraoDesenho || '', defeitoRelatado: String(d.defeitoRelatado || '').trim(), defeitos: d.defeitos || [],
       checklistEntrada: d.checklistEntrada || {}, acessoriosDeixados: d.acessoriosDeixados || [], fotosEntrada: (d.fotosEntrada || []).slice(0, 4),
@@ -224,13 +240,14 @@ window.DB = (function () {
     const o = os(id); if (!o) erro('OS não encontrada.');
     if (o.status !== 'orcamento') erro('Essa OS não está aguardando aprovação.');
     o.aprovacao = { status: 'aprovado', em: agoraISO(), canal: canal || 'balcao', motivoRecusa: '' };
-    status(o, 'aprovado', interno ? 'Aprovado (sem custo para o cliente)' : `Orçamento aprovado (${{ link: 'pelo link', whatsapp: 'pelo WhatsApp', balcao: 'no balcão' }[canal] || canal})`);
+    const pelo = doCliente(canal) ? 'cliente' : null;
+    status(o, 'aprovado', interno ? 'Aprovado (sem custo para o cliente)' : `Orçamento aprovado (${CANAIS[canal] || canal})`, pelo);
     const faltam = o.orcamento.itens.filter(i => i.tipo === 'peca' && disponivel(i.pecaId) < i.qtd);
     if (faltam.length) {
       o.pecasAguardando = faltam.map(i => { const p = peca(i.pecaId), f = fornecedor(p.fornecedorId); return { pecaId: i.pecaId, desc: i.desc, pedidoEm: hoje(), previsao: F.addDias(hoje(), f ? f.prazoEntregaDias : 3) }; });
-      status(o, 'aguardando_peca', 'Sem estoque: ' + faltam.map(i => i.desc).join(', '));
+      status(o, 'aguardando_peca', 'Sem estoque: ' + faltam.map(i => i.desc).join(', '), pelo);
     }
-    if (canal === 'link') evento('aprovacao', `Cliente aprovou o orçamento da OS #${o.num} (${descOS(o)}).`, o.id);
+    if (pelo) evento('aprovacao', `Cliente aprovou o orçamento da OS #${o.num} (${descOS(o)}) ${CANAIS[canal]}.`, o.id);
     mudou(); return o;
   }
   function recusar(id, motivo, canal) {
@@ -238,11 +255,41 @@ window.DB = (function () {
     if (o.status !== 'orcamento') erro('Essa OS não está aguardando aprovação.');
     o.aprovacao = { status: 'recusado', em: agoraISO(), canal: canal || 'balcao', motivoRecusa: motivo || '' };
     o.semReparo = true;
-    status(o, 'pronto', 'Orçamento recusado' + (motivo ? ': ' + motivo : '') + ' · devolução sem reparo' + (o.taxaDiagnostico ? ` (taxa de diagnóstico ${F.moeda(o.taxaDiagnostico)})` : ''));
-    if (canal === 'link') evento('recusa', `Cliente recusou o orçamento da OS #${o.num}${motivo ? ': ' + motivo : ''}.`, o.id);
+    const pelo = doCliente(canal) ? 'cliente' : null;
+    status(o, 'pronto', 'Orçamento recusado' + (pelo ? ' ' + CANAIS[canal] : '') + (motivo ? ': ' + motivo : '') + ' · devolução sem reparo' + (o.taxaDiagnostico ? ` (taxa de diagnóstico ${F.moeda(o.taxaDiagnostico)})` : ''), pelo);
+    if (pelo) evento('recusa', `Cliente recusou o orçamento da OS #${o.num} ${CANAIS[canal]}${motivo ? ': ' + motivo : ''}.`, o.id);
     mudou(); return o;
   }
   const osPorToken = t => S.os.find(o => o.orcamento && o.orcamento.linkToken === t);
+
+  // ------------------------------------------------------------ área do cliente (acompanhamento público da OS)
+  // Só abre com o token da OS ou com nº da OS + 4 últimos dígitos do telefone. 5 erros bloqueiam a busca por 5 minutos.
+  const KEY_ACOMP = 'datacel-acompanhar', TENTATIVAS = 5, BLOQUEIO_MIN = 5;
+  let acompMem = { erros: 0, ate: 0 };
+  function lerAcomp() { try { return JSON.parse(localStorage.getItem(KEY_ACOMP)) || { erros: 0, ate: 0 }; } catch (e) { return acompMem; } }
+  function gravarAcomp(x) { acompMem = x; try { localStorage.setItem(KEY_ACOMP, JSON.stringify(x)); } catch (e) { /* sem armazenamento */ } }
+  const osAcompanhavel = o => !!o && !o.interna && !!o.clienteId;
+  const osPorAcompanhar = t => { const o = t && S.os.find(x => x.token === t); return osAcompanhavel(o) ? o : null; };
+  function bloqueioAcompanhar() { const x = lerAcomp(); return x.ate > Date.now() ? x.ate : 0; }
+  function buscarAcompanhamento(num, fimTelefone) {
+    const b = bloqueioAcompanhar();
+    if (b) erro(`Muitas tentativas erradas. Tente de novo em ${Math.ceil((b - Date.now()) / 60000)} minuto(s).`);
+    const n = String(num || '').replace(/\D/g, ''), f = String(fimTelefone || '').replace(/\D/g, '');
+    if (!n || f.length !== 4) erro('Digite o número da OS e os 4 últimos dígitos do telefone.');
+    const o = S.os.find(x => String(x.num) === n);
+    const c = osAcompanhavel(o) && cliente(o.clienteId);
+    if (!c || !c.telefone || c.telefone.slice(-4) !== f) {
+      const x = lerAcomp(), erros = (x.ate ? 0 : x.erros) + 1;
+      if (erros >= TENTATIVAS) { gravarAcomp({ erros: 0, ate: Date.now() + BLOQUEIO_MIN * 60000 }); erro(`OS não encontrada. Por segurança, a busca ficou bloqueada por ${BLOQUEIO_MIN} minutos.`); }
+      gravarAcomp({ erros, ate: 0 });
+      erro('OS não encontrada. Confira o número e o telefone.');
+    }
+    gravarAcomp({ erros: 0, ate: 0 });
+    if (!o.token) { o.token = F.token(); salvar(); }
+    return o;
+  }
+  const baseURL = () => location.href.split('#')[0];
+  const linkAcompanhar = o => baseURL() + '#/acompanhar/' + o.token;
 
   function moverOS(id, para, obs) {
     exigir('moverOS');
@@ -311,20 +358,20 @@ window.DB = (function () {
 
   // ------------------------------------------------------------ mensagens de WhatsApp
   const MSG_PADRAO = {
-    recebido: 'Olá, {cliente}! Recebemos seu {aparelho} na {loja}. Sua OS é a nº {os}. Assim que tivermos o orçamento, avisamos por aqui.',
-    orcamento: 'Olá, {cliente}! O orçamento do seu {aparelho} (OS {os}) ficou em {valor}, com garantia de {garantia} dias. Para aprovar, é só acessar: {link}',
+    recebido: 'Olá, {cliente}! Recebemos seu {aparelho} na {loja}. Sua OS é a nº {os}. Assim que tivermos o orçamento, avisamos por aqui. Acompanhe o conserto: {acompanhar}',
+    orcamento: 'Olá, {cliente}! O orçamento do seu {aparelho} (OS {os}) ficou em {valor}, com garantia de {garantia} dias. Para aprovar, é só acessar: {link} Acompanhe o conserto: {acompanhar}',
     aguardando_peca: 'Olá, {cliente}! Seu orçamento da OS {os} foi aprovado e a peça foi encomendada, com previsão para {previsao}. Avisamos assim que chegar.',
-    pronto: 'Olá, {cliente}! Seu {aparelho} está pronto para retirada 🎉 Valor: {valor}. Te esperamos na {loja}!',
+    pronto: 'Olá, {cliente}! Seu {aparelho} está pronto para retirada 🎉 Valor: {valor}. Te esperamos na {loja}! Detalhes e horário: {acompanhar}',
     entregue: 'Obrigado pela confiança, {cliente}! Seu serviço tem garantia de {garantia} dias. Qualquer coisa, é só chamar a {loja}.',
     lembrete: 'Olá, {cliente}! Seu {aparelho} (OS {os}) está pronto e te esperando aqui na {loja} desde {previsao}. Valor: {valor}. Podemos separar para hoje?'
   };
   const MSG_NOMES = { recebido: 'Recebido', orcamento: 'Orçamento', aguardando_peca: 'Aguardando peça', pronto: 'Pronto', entregue: 'Entregue', lembrete: 'Lembrete de retirada' };
-  function linkAprovacao(o) { return location.href.split('#')[0] + '#aprovar/' + (o.orcamento && o.orcamento.linkToken || ''); }
+  function linkAprovacao(o) { return baseURL() + '#aprovar/' + (o.orcamento && o.orcamento.linkToken || ''); }
   function msgOS(tipo, o) {
     const c = cliente(o.clienteId) || { nome: '' };
     const prev = tipo === 'aguardando_peca' && o.pecasAguardando.length ? o.pecasAguardando[0].previsao : tipo === 'lembrete' ? F.diaLocal(ultimaEntrada(o, 'pronto') || o.previsao) : o.previsao;
     const vars = {
-      cliente: F.primeiro(c.nome), aparelho: descOS(o), os: o.num, valor: F.moeda(valorOS(o)), link: linkAprovacao(o),
+      cliente: F.primeiro(c.nome), aparelho: descOS(o), os: o.num, valor: F.moeda(valorOS(o)), link: linkAprovacao(o), acompanhar: linkAcompanhar(o),
       previsao: F.data(prev), garantia: S.cfg.garantia.servicoDias, loja: S.cfg.loja.nome
     };
     return String(S.cfg.msgs[tipo] || MSG_PADRAO[tipo] || '').replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m);
@@ -1001,7 +1048,7 @@ window.DB = (function () {
   function importar(txt) {
     let d; try { d = JSON.parse(txt); } catch (e) { erro('Arquivo inválido.'); }
     if (!d || d.versao !== VERSAO || !Array.isArray(d.os)) erro('Esse arquivo não é um backup da Datacel.');
-    S = d; S.alterado = true; salvar();
+    S = d; migrar(); S.alterado = true; salvar();
   }
   function restaurarExemplo() { S = Seed.gerar(); salvar(); if (U) U = usuario(U.id) || null; }
   function comecarDoZero() {
@@ -1021,7 +1068,8 @@ window.DB = (function () {
     giro30, reservada, disponivel, pecasCompativeis, itemEstoque, nomeItem, movimentosItem, abaixoMinimo, listaCotacao, textoCotacao,
     salvarPeca, salvarAcessorio, entradaMercadoria, ajustarEstoque, salvarFornecedor, indicadoresFornecedor, RMA_ST, abrirRMA, moverRMA,
     OS_ST, OS_ABERTAS, DEFEITOS, CHECK_ENTRADA, ACESS_DEIXADOS, osAbertas, ultimaEntrada, desdeStatus, valorOS, maoDeObraOS, custoPecasOS,
-    abrirOS, editarOS, salvarOrcamento, enviarOrcamento, aprovar, recusar, osPorToken, moverOS, osComPecaDisponivel, historicoIMEI,
+    abrirOS, editarOS, salvarOrcamento, enviarOrcamento, aprovar, recusar, osPorToken, moverOS, osComPecaDisponivel, historicoIMEI, CANAIS,
+    osPorAcompanhar, buscarAcompanhamento, bloqueioAcompanhar, linkAcompanhar, osAcompanhavel,
     marcarEventosLidos, MSG_PADRAO, MSG_NOMES, msgOS, whatsOS, linkAprovacao,
     salvarCliente, buscarClientes, statsCliente,
     CHECK_AVAL, CONDICOES, AP_ST, sugerirValor, salvarAvaliacao, colocarAVenda, salvarAparelho, diasNaLoja, diasAVenda, custoTotalAparelho, buscarAparelhoIMEI,
