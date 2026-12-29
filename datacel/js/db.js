@@ -3,7 +3,7 @@
 window.DB = (function () {
   const KEY = 'datacel-demo-v1';
   const KEY_SESSAO = 'datacel-sessao';
-  const VERSAO = 1;
+  const VERSAO = 2; // 2: dados de exemplo com os 3 meses anteriores completos
 
   class ErroNegocio extends Error {}
   const erro = m => { throw new ErroNegocio(m); };
@@ -970,8 +970,12 @@ window.DB = (function () {
     const resp = minhas.filter(o => !o.garantiaDe && o.aprovacao && o.aprovacao.em && noPeriodo(o.aprovacao.em));
     const nAprov = resp.filter(o => o.aprovacao.status === 'aprovado').length;
     const com = comissoes(de, ate)[uid];
+    // comissão de serviço só entra quando a OS é entregue e paga: prevê o que vem das OS prontas dele
+    const pctServico = (u && u.comissaoServicoPct) || 0;
+    const prontasAReceber = minhas.filter(o => o.status === 'pronto' && !o.semReparo && !o.garantiaDe && maoDeObraOS(o) > 0);
     return {
-      u,
+      u, pctServico, nAReceber: prontasAReceber.length,
+      comissaoAReceber: r2(prontasAReceber.reduce((s, o) => s + maoDeObraOS(o) * pctServico / 100, 0)),
       vendas: { n: vs.length, fat: r2(fat), ticket: vs.length ? r2(fat / vs.length) : 0, lucro, margem: fat ? lucro / fat * 100 : null, area,
         descontos: r2(descontos), pctDesconto: fat + descontos ? descontos / (fat + descontos) * 100 : 0, nComDesconto: vs.filter(v => v.desconto > 0).length,
         nAutorizadas: vs.filter(v => v.autorizadoPor).length, pctAcessorio: vs.length ? vs.filter(v => v.itens.some(l => l.tipo === 'acessorio')).length / vs.length * 100 : null,
@@ -1042,17 +1046,17 @@ window.DB = (function () {
     const analise = S.os.filter(o => o.status === 'analise' && F.horasDesde(o.dt) > cfg.analiseHoras);
     if (analise.length) out.push({ txt: `${analise.length} OS aguardando análise há mais de ${cfg.analiseHoras}h.`, tone: 'red', ico: 'clock', go: ['assistencia', { st: 'analise' }] });
     const prontosVelhos = S.os.filter(o => o.status === 'pronto' && !o.interna && F.diasEntre(F.diaLocal(ultimaEntrada(o, 'pronto') || o.dt), H) > cfg.prontoDias);
-    if (prontosVelhos.length) out.push({ txt: `${prontosVelhos.length} aparelho(s) estão prontos há mais de ${cfg.prontoDias} dias sem retirada.`, tone: 'warn', ico: 'box', go: ['assistencia', { st: 'pronto' }] });
+    if (prontosVelhos.length) out.push({ txt: `${prontosVelhos.length === 1 ? '1 aparelho está pronto' : prontosVelhos.length + ' aparelhos estão prontos'} há mais de ${cfg.prontoDias} dias sem retirada.`, tone: 'warn', ico: 'box', go: ['assistencia', { st: 'pronto' }] });
     const aguard = S.os.filter(o => o.status === 'orcamento');
     if (aguard.length) out.push({ txt: `Você tem ${F.moeda(aguard.reduce((s, o) => s + valorOS(o), 0))} em orçamentos aguardando resposta.`, tone: 'blue', ico: 'message', go: ['assistencia', { st: 'orcamento' }] });
     S.fornecedores.forEach(f => { const i = indicadoresFornecedor(f.id); if (i.rmaTelasPct >= 15) out.push({ txt: `O fornecedor ${f.nome} teve ${F.num(i.rmaTelasPct, 0)}% de devolução (RMA) em telas neste mês.`, tone: 'red', ico: 'alert', go: ['estoque', { aba: 'rma' }] }); });
-    abaixoMinimo().filter(x => x.giro >= 3).slice(0, 2).forEach(x => out.push({ txt: `${x.item.nome} acabando: ${x.atual} unidade(s) e média de ${x.giro} saídas por mês.`, tone: 'warn', ico: 'package', go: ['estoque', { aba: x.itemTipo === 'peca' ? 'pecas' : 'acessorios', q: x.item.nome }] }));
+    abaixoMinimo().filter(x => x.giro >= 3).slice(0, 2).forEach(x => out.push({ txt: `${x.item.nome} acabando: ${x.atual} ${x.atual === 1 ? 'unidade' : 'unidades'} e média de ${x.giro} ${x.giro === 1 ? 'saída' : 'saídas'} por mês.`, tone: 'warn', ico: 'package', go: ['estoque', { aba: x.itemTipo === 'peca' ? 'pecas' : 'acessorios', q: x.item.nome }] }));
     resumoSeminovos().parados.slice(0, 2).forEach(a => out.push({ txt: `${a.modelo} ${a.armazenamento} parado há ${diasAVenda(a)} dias: considere revisar o preço.`, tone: 'violet', ico: 'tag', go: ['seminovos', { id: a.id }] }));
     const lim = F.addDias(H, 3);
     const vencendo = S.contasPagar.filter(c => !c.pagoEm && c.vencimento >= H && c.vencimento <= lim);
-    if (vencendo.length) out.push({ txt: `${vencendo.length} conta(s) vencem nos próximos 3 dias (${F.moeda(vencendo.reduce((s, c) => s + c.valor, 0))}).`, tone: 'warn', ico: 'calendar', go: ['financeiro', { aba: 'contas' }] });
+    if (vencendo.length) out.push({ txt: `${vencendo.length === 1 ? '1 conta vence' : vencendo.length + ' contas vencem'} nos próximos 3 dias (${F.moeda(vencendo.reduce((s, c) => s + c.valor, 0))}).`, tone: 'warn', ico: 'calendar', go: ['financeiro', { aba: 'contas' }] });
     const vencidas = S.contasPagar.filter(c => !c.pagoEm && c.vencimento < H);
-    if (vencidas.length) out.push({ txt: `${vencidas.length} conta(s) vencida(s) sem pagamento (${F.moeda(vencidas.reduce((s, c) => s + c.valor, 0))}).`, tone: 'red', ico: 'alert', go: ['financeiro', { aba: 'contas', f: 'vencidas' }] });
+    if (vencidas.length) out.push({ txt: `${vencidas.length === 1 ? '1 conta vencida' : vencidas.length + ' contas vencidas'} sem pagamento (${F.moeda(vencidas.reduce((s, c) => s + c.valor, 0))}).`, tone: 'red', ico: 'alert', go: ['financeiro', { aba: 'contas', f: 'vencidas' }] });
     const fechados = S.caixas.filter(c => c.fechadoEm && F.diaLocal(c.abertoEm) < H).sort((a, b) => b.abertoEm.localeCompare(a.abertoEm));
     const ult = fechados[0];
     if (ult && Math.abs(ult.diferenca) >= 0.01) out.push({ txt: `O caixa de ${F.diaLocal(ult.abertoEm) === F.addDias(H, -1) ? 'ontem' : F.dataCurta(ult.abertoEm)} fechou com diferença de ${F.moeda(ult.diferenca)}.`, tone: 'red', ico: 'wallet', go: ['caixa', {}] });

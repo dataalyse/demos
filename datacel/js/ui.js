@@ -334,7 +334,8 @@ window.UI = (function () {
       const y = v => padT + (Hh - padT - padB) * (1 - v / nice);
       let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Gráfico de barras">`;
       for (let i = 0; i <= nTicks; i++) { const v = step * i, yy = y(v); s += `<line class="grid-line" x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}"/><text class="axis" x="${padL - 8}" y="${yy + 3.5}" text-anchor="end">${fmtAxis(v)}</text>`; }
-      const passo = Math.ceil(data.length / Math.max(1, Math.floor((W - padL) / 40)));
+      const estreito = W <= 480; // celular: rótulos mais espaçados, contados a partir do último dia
+      const passo = Math.ceil(data.length / Math.max(1, Math.floor((W - padL) / (estreito ? 52 : 40))));
       data.forEach((d, i) => {
         const x0 = padL + i * bw;
         s += `<rect class="hit" data-i="${i}" x="${x0}" y="${padT}" width="${bw}" height="${Hh - padT - padB}" fill="transparent"/>`;
@@ -354,7 +355,7 @@ window.UI = (function () {
             s += `<rect class="mb" data-b="${i}" x="${x0 + (bw - gw) / 2 + k * (w + 2)}" y="${yy}" width="${w}" height="${Math.max(v > 0 ? 2 : 1, y(0) - yy)}" rx="${Math.min(3, w / 2)}" fill="${sr.color}"/>`;
           });
         }
-        if (i % passo === 0 || i === data.length - 1) s += `<text class="axis" x="${x0 + bw / 2}" y="${Hh - 8}" text-anchor="middle">${e(d.label)}</text>`;
+        if (estreito ? (data.length - 1 - i) % passo === 0 : (i % passo === 0 || i === data.length - 1)) s += `<text class="axis" x="${x0 + bw / 2}" y="${Hh - 8}" text-anchor="middle">${e(d.label)}</text>`;
       });
       s += '</svg><div class="chart-tip hide"></div>';
       el.classList.add('chart');
@@ -598,9 +599,12 @@ window.UI = (function () {
   // Variação percentual com seta verde/vermelha
   function delta(a, b, { inverso = false, pontos = false } = {}) {
     if (b == null || a == null || (!b && !pontos)) return '<span class="muted">sem base de comparação</span>';
+    // base anterior muito pequena (menos de 20% do valor atual): a porcentagem não diz nada
+    if (!pontos && Math.abs(b) < Math.abs(a) * .2) return '<span class="muted">sem base de comparação</span>';
     const p = pontos ? a - b : (a - b) / Math.abs(b) * 100;
     if (Math.abs(p) < 0.05) return '<span class="muted">= igual ao período anterior</span>';
     const up = p > 0, bom = inverso ? !up : up;
+    if (!pontos && p > 300) return `<span class="${bom ? 'trend-up' : 'trend-down'}">▲ mais de 300%</span>`;
     return `<span class="${bom ? 'trend-up' : 'trend-down'}">${up ? '▲' : '▼'} ${F.num(Math.abs(p), Math.abs(p) < 10 && pontos ? 1 : 0)}${pontos ? ' p.p.' : '%'}</span>`;
   }
 

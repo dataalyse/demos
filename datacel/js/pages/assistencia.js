@@ -23,7 +23,10 @@ Pages.assistencia = (function () {
     let ext = '';
     if (col === 'orcamento') ext = `${!semValor ? `<div class="ext">Orçamento de <b>${F.moeda(DB.valorOS(o))}</b> · enviado ${o.orcamento && o.orcamento.enviadoEm ? F.haQuanto(o.orcamento.enviadoEm) : '—'}</div>` : ''}${fala ? `<div class="acts"><button class="btn sm wa" data-reenviar="${o.id}">${icon('message', 13)} Reenviar no WhatsApp</button></div>` : ''}`;
     else if (col === 'aguardando_peca') ext = `<div class="ext peca">${icon('package', 12)} ${e((o.pecasAguardando[0] || {}).desc || 'Peça')}${o.pecasAguardando.length > 1 ? ' +' + (o.pecasAguardando.length - 1) : ''}<br>Chega ${o.pecasAguardando[0] ? F.dataCurta(o.pecasAguardando[0].previsao) : '—'}</div>`;
-    else if (col === 'pronto') ext = semValor ? `<div class="ext">Pronto há ${diasPronto} dia(s)</div>` : `<div class="ext money">${o.semReparo ? 'Devolução' : 'A receber'}: ${F.moeda(DB.valorOS(o))} · parado há ${diasPronto} dia(s)</div>`;
+    else if (col === 'pronto') {
+      const ha = diasPronto === 0 ? 'desde hoje' : `há ${diasPronto} ${diasPronto === 1 ? 'dia' : 'dias'}`;
+      ext = semValor ? `<div class="ext">Pronto ${ha}</div>` : `<div class="ext money">${o.semReparo ? 'Devolução' : 'A receber'}: ${F.moeda(DB.valorOS(o))} · ${diasPronto === 0 ? 'pronto hoje' : 'parado ' + ha}</div>`;
+    }
     else if (col === 'em_reparo' && o.status === 'aprovado') ext = `<div class="ext">Aprovado · na fila da bancada</div>`;
     return `<div class="kb-card ${late ? 'late' : ''}" data-os="${o.id}" draggable="${compacto ? 'false' : 'true'}" style="--c:${(COLS.find(c => c.id === col) || {}).c || 'var(--border)'}">
       <div class="t1"><b>#${o.num}</b>${o.prioridade === 'urgente' ? '<span class="tag-u">Urgente</span>' : ''}${o.garantiaDe ? '<span class="tag-g">Garantia</span>' : ''}${o.interna ? '<span class="tag-i">Interna</span>' : ''}<span class="tm" title="Tempo nesta etapa">${late ? '⚠ ' : ''}${F.haQuanto(desde)}</span></div>

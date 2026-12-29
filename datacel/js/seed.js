@@ -16,13 +16,17 @@ window.Seed = (function () {
       return d.toISOString();
     };
     const minAtras = min => new Date(agora.getTime() - min * 60000).toISOString();
+    // histórico: os 3 meses anteriores completos + o mês atual (para "Mês anterior" comparar com um mês cheio)
+    const DIAS_HIST = F.diasEntre(F.addMeses(H.slice(0, 8) + '01', -3), H);
+    // pequeno crescimento mês a mês (o mês atual vende um pouco mais que os anteriores)
+    const fatorMes = d => { const m = (+H.slice(0, 4) - +d.slice(0, 4)) * 12 + (+H.slice(5, 7) - +d.slice(5, 7)); return [1.08, 1, .96, .92][m] || .92; };
     const somaH = (iso, h) => { const d = new Date(new Date(iso).getTime() + h * 3600000); return (d > agora ? new Date(agora.getTime() - 120000) : d).toISOString(); };
     let n = 0; const id = p => p + (++n).toString(36);
     const imei = () => '35' + String(ri(1000000, 9999999)) + String(ri(100000, 999999));
     const cpf = () => String(ri(100, 999)) + String(ri(100, 999)) + String(ri(100, 999)) + String(ri(10, 99));
 
     const D = {
-      versao: 1, gerado_em: H, alterado: false,
+      versao: 2, gerado_em: H, alterado: false,
       cfg: {
         loja: { nome: 'Datacel', cnpj: '32456789000154', ie: '87.654.32-1', im: '0123456', endereco: 'Rua do Comércio, 120 · Centro · Angra dos Reis/RJ', telefone: '2433481200', whatsapp: '24998812000', instagram: '@datacel.angra', horario: 'Seg a sex, 9h às 18h · Sáb, 9h às 13h' },
         garantia: { aparelhoDias: 90, servicoDias: 90 },
@@ -232,12 +236,12 @@ window.Seed = (function () {
       return o;
     };
 
-    // OS entregues dos últimos 60 dias (o mês atual tem mais movimento)
+    // OS entregues desde o início do histórico (volume parecido em todos os meses)
     const MODELOS_OS = ['iPhone 11', 'iPhone 11', 'iPhone 11', 'iPhone XR', 'iPhone 12', 'iPhone 13', 'iPhone 12 Pro', 'Galaxy A15', 'Galaxy A15', 'Galaxy A34', 'Galaxy A54', 'Galaxy S21 FE', 'Moto G84', 'Moto G84', 'Edge 30', 'Redmi Note 13', 'Redmi Note 13'];
     const DEF_W = ['Tela quebrada', 'Tela quebrada', 'Tela quebrada', 'Tela quebrada', 'Bateria viciada', 'Bateria viciada', 'Não carrega', 'Não carrega', 'Câmera', 'Software', 'Molhou', 'Sem áudio', 'Botão', 'Não liga'];
     const entregues = [];
     const offsets = [];
-    for (let k = 59; k >= 3; k -= (k > 30 ? 2.1 : 1.8)) offsets.push(Math.round(k));
+    for (let k = DIAS_HIST; k >= 3; k -= 1.8 / fatorMes(dia(-Math.round(k)))) offsets.push(Math.round(k));
     offsets.forEach((off, i) => {
       if (F.parseData(dia(-off)).getDay() === 0) off -= 1;
       const recente = off <= 30;
@@ -248,7 +252,7 @@ window.Seed = (function () {
       if (defeito === 'Câmera' && !['iPhone 11', 'iPhone 12', 'iPhone 12 Pro'].includes(modelo)) defeito = 'Bateria viciada';
       if (defeito === 'Bateria viciada' && !pecaPara(modelo, 'Bateria')) defeito = 'Não carrega';
       if (defeito === 'Não carrega' && !pecaPara(modelo, 'Conector')) defeito = 'Software';
-      const tecnico = rnd() < .55 ? TEC.raf : TEC.bru;
+      const tecnico = (i * 11) % 20 < 11 ? TEC.raf : TEC.bru;
       const o = mkOS({ dt: ts(-off, ri(9, 16), ri(0, 59)), clienteIdx: ri(0, 29), modelo, defeito, tecnico });
       // Rafael quase sempre no prazo; Bruno atrasa mais
       const atrasa = tecnico === TEC.bru ? rnd() < .4 : rnd() < .08;
@@ -268,11 +272,11 @@ window.Seed = (function () {
       entregues.push({ o, entregaH: 30 });
     });
     // retornos em garantia (Bruno tem mais retornos). Só em modelos com volume, para a taxa por modelo ficar realista (até 20%).
-    const reparosDoModelo = m => entregues.filter(x => !x.o.semReparo && !x.o.garantiaDe && x.o.aparelho.modelo === m).length;
+    const reparosDoModelo = m => entregues.filter(x => !x.o.semReparo && !x.o.garantiaDe && x.o.aparelho.modelo === m && F.diasEntre(F.diaLocal(x.o.dt), H) <= 90).length;
     const retornosModelo = {};
     const doTec = (tec, minOff, maxOff) => entregues.find(x => x.o.tecnicoId === tec && !x.o.semReparo && !x.o.garantiaDe && F.diasEntre(F.diaLocal(x.o.dt), H) >= minOff && F.diasEntre(F.diaLocal(x.o.dt), H) <= maxOff
       && reparosDoModelo(x.o.aparelho.modelo) >= 5 * ((retornosModelo[x.o.aparelho.modelo] || 0) + 1));
-    [[-38, TEC.bru, 45, 59], [-9, TEC.bru, 20, 40], [-4, TEC.raf, 15, 50]].forEach(([off, tec, a, b]) => {
+    [[-(DIAS_HIST - 30), TEC.raf, DIAS_HIST - 22, DIAS_HIST], [-68, TEC.bru, 75, 100], [-38, TEC.bru, 45, 59], [-9, TEC.bru, 20, 40], [-4, TEC.raf, 15, 50]].forEach(([off, tec, a, b]) => {
       const orig = doTec(tec, a, b); if (!orig) return;
       const oo = orig.o;
       retornosModelo[oo.aparelho.modelo] = (retornosModelo[oo.aparelho.modelo] || 0) + 1;
@@ -408,6 +412,27 @@ window.Seed = (function () {
       D.aparelhos.find(x => x.id === av.aparelhoId).historico.push({ dt, txt: 'Crédito de troca usado na venda' });
     });
     D.aparelhos.forEach(a => { delete a._vendidoHa; });
+    // histórico de vendas de seminovos nos meses anteriores (volume parecido com o mês atual)
+    const HIST_AP = [['iPhone 11', 'Apple', '64 GB', 1050, 1649], ['iPhone 12', 'Apple', '128 GB', 1650, 2399], ['Galaxy A15', 'Samsung', '128 GB', 560, 899], ['iPhone XR', 'Apple', '64 GB', 680, 1149],
+      ['Galaxy A54', 'Samsung', '128 GB', 1050, 1549], ['Moto G84', 'Motorola', '256 GB', 790, 1199], ['iPhone 13', 'Apple', '128 GB', 2350, 3099], ['Redmi Note 13', 'Xiaomi', '128 GB', 620, 999], ['iPhone 12 Pro', 'Apple', '128 GB', 1950, 2749]];
+    let nHist = 21;
+    for (let off = DIAS_HIST - 2; off >= 31; off -= ri(4, 6)) {
+      if (F.parseData(dia(-off)).getDay() === 0) continue;
+      const [modelo, marca, armazenamento, custo, preco] = pick(HIST_AP);
+      const ent = off + ri(8, 30), dt = ts(-off, ri(10, 17), ri(0, 59));
+      const ap = { id: 'ap' + (nHist++), marca, modelo, armazenamento, cor: pick(['Preto', 'Branco', 'Azul', 'Verde', 'Prata']), imei: imei(), imei2: marca === 'Apple' ? '' : imei(), serie: '', bateriaSaude: ri(82, 100), condicao: pick(['Bom', 'Muito bom', 'Excelente']), ncm: '85171300',
+        origem: 'fornecedor', origemRef: null, fornecedorId: pick(['fn1', 'fn2']), clienteOrigemId: null, custo, custoRevisao: 0, preco, precoMinimo: Math.round(preco * .9 / 10) * 10, status: 'vendido', checklist: {}, fotos: [], entrada: dia(-ent), aVendaEm: dia(-ent), vendaId: null, garantiaAte: null, obs: '',
+        historico: [{ dt: ts(-ent, 10, 15), txt: `Entrada do fornecedor por ${F.moeda(custo)}` }] };
+      mov(ts(-ent, 10, 15), 'entrada', 'aparelho', ap.id, 1, custo, 'Entrada de aparelho');
+      D.aparelhos.push(ap);
+      const ci = ri(0, 29), desc = rnd() < .3 ? 50 : 0;
+      const itens = [{ tipo: 'aparelho', ref: ap.id, desc: `${marca} ${modelo} ${armazenamento} · ${ap.cor}`, qtd: 1, preco, custo, desconto: 0, area: 'aparelhos' }];
+      if (rnd() < .6) itens.push(lAcess(peliculaPara(modelo)));
+      const v = novaVenda(dt, itens, { clienteIdx: ci, vendedor: nHist % 3 === 0 ? 'us_jef' : 'us_ana', desconto: desc });
+      Object.assign(ap, { vendaId: v.id, garantiaAte: F.addDias(F.diaLocal(dt), 90) });
+      ap.historico.push({ dt, txt: `Vendido para ${D.clientes[ci].nome} por ${F.moeda(preco - desc)}` });
+      mov(dt, 'saida_venda', 'aparelho', ap.id, -1, custo, 'Venda', v.vendedorId);
+    }
 
     // OS de pós-venda no iPhone 12 vendido (mesmo IMEI): mostra o histórico completo na ficha
     const oPos = mkOS({ dt: ts(-6, 14, 40), clienteIdx: 18, modelo: 'iPhone 12', defeito: 'Software', tecnico: TEC.raf, cor: apVend.cor, imeiOS: apVend.imei, defeitoTxt: 'Atualizou o iOS e ficou lento. Backup e reinstalação.' });
@@ -417,14 +442,14 @@ window.Seed = (function () {
     hist(oPos, vPos.dt, 'pronto', 'entregue', 'us_ana', 'Entregue e recebido');
     apVend.historico.push({ dt: oPos.dt, txt: 'Cliente voltou para serviço (fora da garantia de serviço): reinstalação do sistema' });
 
-    // balcão: acessórios, películas e peças avulsas, todos os dias (o mês atual vende mais)
+    // balcão: acessórios, películas e peças avulsas, todos os dias do histórico (o mês atual vende um pouco mais)
     const mesAtual = H.slice(0, 7);
     const populares = ['Película 3D iPhone 11 / XR', 'Película 3D iPhone 12 / 13', 'Película 3D Galaxy linha A', 'Capinha anti-impacto iPhone 11', 'Capinha anti-impacto iPhone 12 / 13', 'Carregador 20W USB-C (fonte)',
       'Cabo USB-C para Lightning 1 m', 'Cabo USB-C para USB-C 1 m', 'Fone Bluetooth TWS', 'Fone com fio P2', 'Suporte veicular magnético', 'Cartão de memória 64 GB', 'Carregador veicular 2 USB', 'Película de privacidade iPhone', 'Capinha silicone Galaxy A54'];
-    for (let off = -59; off <= 0; off++) {
+    for (let off = -DIAS_HIST; off <= 0; off++) {
       const d = dia(off);
       if (F.parseData(d).getDay() === 0) continue;
-      const fator = d.slice(0, 7) === mesAtual ? 1.25 : 1;
+      const fator = fatorMes(d);
       let qtdVendas = Math.round(ri(2, 5) * fator);
       if (off === 0) qtdVendas = Math.max(1, Math.min(qtdVendas, Math.floor((agora.getHours() - 9) / 2)));
       for (let k = 0; k < qtdVendas; k++) {

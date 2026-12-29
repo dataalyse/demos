@@ -7,6 +7,7 @@ Pages.painel = (function () {
   let per = 'mes', custom = null, func = '';
   const PR = { hoje: 'Hoje', '7d': '7 dias', mes: 'Mês', mes_ant: 'Mês anterior', custom: 'Personalizado' };
   const PERFIL_CURTO = { adm: 'Dono', atendente: 'Atendente', tecnico: 'Técnico' };
+  const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
   function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 
@@ -59,7 +60,7 @@ Pages.painel = (function () {
       <section class="dl-band">
         <div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd" src="assets/dl-word.png" alt="Datalyse"><span class="tag">Painel de gestão</span><span class="dl-live"><i></i>Atualizado agora</span></div>
         <div class="dl-tit">${saudacao()}, ${e(F.primeiro(DB.U.nome))}. A ${e(DB.S.cfg.loja.nome)} faturou ${F.moeda(m.fat)} ${rotuloPer}.</div>
-        <div class="dl-sub">${DB.osAbertas().filter(o => !o.interna).length} OS em aberto · ${sn.aVenda} seminovos na vitrine · ${al.length} alerta(s)${novos ? ` · <b>${novos} novidade(s)</b>` : ''}</div>
+        <div class="dl-sub">${DB.osAbertas().filter(o => !o.interna).length} OS em aberto · ${pl(sn.aVenda, 'seminovo na vitrine', 'seminovos na vitrine')} · ${pl(al.length, 'alerta', 'alertas')}${novos ? ` · <b>${pl(novos, 'novidade', 'novidades')}</b>` : ''}</div>
         ${filtros(P, H)}
       </section>
 
@@ -72,7 +73,7 @@ Pages.painel = (function () {
           <div class="kpi-foot">${UI.delta(m.aprovacao, a.aprovacao, { pontos: true })} · ${UI.delta(m.retorno, a.retorno, { pontos: true, inverso: true })}</div></div>
       </div>
 
-      <div class="card mt"><div class="card-h"><h3>Assistência agora</h3><span class="sub">${abertas.length} OS abertas · vermelho = análise há mais de ${DB.S.cfg.alertas.analiseHoras}h</span><a class="btn sm ghost" style="margin-left:auto" href="#/assistencia">Abrir kanban ${icon('arrowRight', 14)}</a></div>
+      <div class="card mt"><div class="card-h"><h3>Assistência agora</h3><span class="sub">${pl(abertas.length, 'OS aberta', 'OS abertas')} · vermelho = análise há mais de ${DB.S.cfg.alertas.analiseHoras}h</span><a class="btn sm ghost" style="margin-left:auto" href="#/assistencia">Abrir kanban ${icon('arrowRight', 14)}</a></div>
           <div class="funil kb">${COLS.map(c => { const l = abertas.filter(o => c.st.includes(o.status)); return `<div class="kb-col"><div class="kb-h" style="--c:${c.c}"><i></i>${c.label}<span class="n">${l.length}</span></div><div class="kb-list">${l.slice(0, 3).map(o => Pages.assistencia.cardOS(o, { compacto: true, colId: c.id })).join('') || '<div class="kb-empty">—</div>'}${l.length > 3 ? `<a class="kb-more" href="#/assistencia?st=${c.id}">+${l.length - 3} OS</a>` : ''}</div></div>`; }).join('')}</div>
         </div>
       <div class="pn-row">
@@ -80,7 +81,7 @@ Pages.painel = (function () {
           <div class="card-b"><div id="pn-areas"></div>
             <div class="area-res">${Object.keys(AREA_COR).map(k => { const x = m.area[k]; return `<div style="--c:${AREA_COR[k]}"><small>${DB.AREAS[k]}</small><b>${F.moeda(x.fat)}</b><span>lucro ${F.moeda(x.lucro)} · ${F.pct(x.margem)}</span></div>`; }).join('')}</div>
           </div></div>
-        <div class="card"><div class="card-h"><h3>Alertas</h3>${novos ? `<span class="badge tone-red">${novos} novo(s)</span>` : ''}<span class="sub" style="margin-left:auto">clique para resolver</span></div>
+        <div class="card"><div class="card-h"><h3>Alertas</h3>${novos ? `<span class="badge tone-red">${pl(novos, 'novo', 'novos')}</span>` : ''}<span class="sub" style="margin-left:auto">clique para resolver</span></div>
           <div class="alerts mt-s">${al.length ? al.map((x, i) => `<div class="al" data-al="${i}" tabindex="0" role="button"><span class="li-ico tone-${x.tone === 'red' ? 'red' : x.tone === 'warn' ? 'warn' : x.tone}">${icon(x.ico, 15)}</span><div class="txt">${e(x.txt)}${x.novo ? '<span class="novo">NOVO</span>' : ''}</div>${icon('chevronRight', 15)}</div>`).join('') : UI.empty('Tudo em ordem por aqui.', 'check')}</div>
         </div>
       </div>
@@ -88,7 +89,7 @@ Pages.painel = (function () {
       <div class="pn-row r2">
         <div class="card"><div class="card-h"><h3>Formas de pagamento</h3><span class="sub">${rotuloPer}</span></div>
           <div class="table-wrap"><table class="t"><thead><tr><th>Forma</th><th class="r">Bruto</th><th class="r">Taxa</th><th class="r">Líquido</th></tr></thead><tbody>
-          ${FORMAS_ORD.filter(k => m.formas[k]).map(k => { const f = m.formas[k]; return `<tr><td>${icon(UI.FORMA_ICON[k], 14)} ${UI.FORMA_NOME[k]}<div class="sub">${f.n} pagamento(s)</div></td><td class="r">${F.moeda(f.bruto)}</td><td class="r txt-danger">${f.taxa ? '−' + F.moeda(f.taxa) : '—'}</td><td class="r strong">${F.moeda(f.liquido)}</td></tr>`; }).join('') || `<tr><td colspan="4">${UI.empty('Sem vendas no período.')}</td></tr>`}
+          ${FORMAS_ORD.filter(k => m.formas[k]).map(k => { const f = m.formas[k]; return `<tr><td>${icon(UI.FORMA_ICON[k], 14)} ${UI.FORMA_NOME[k]}<div class="sub">${pl(f.n, 'pagamento', 'pagamentos')}</div></td><td class="r">${F.moeda(f.bruto)}</td><td class="r txt-danger">${f.taxa ? '−' + F.moeda(f.taxa) : '—'}</td><td class="r strong">${F.moeda(f.liquido)}</td></tr>`; }).join('') || `<tr><td colspan="4">${UI.empty('Sem vendas no período.')}</td></tr>`}
           </tbody>${m.n ? `<tfoot><tr><td>Total</td><td class="r">${F.moeda(m.fat)}</td><td class="r">−${F.moeda(m.taxas)}</td><td class="r">${F.moeda(m.fat - m.taxas)}</td></tr></tfoot>` : ''}</table></div></div>
         <div class="card"><div class="card-h"><h3>Resumo do resultado</h3><span class="sub">${rotuloPer}</span></div>
           <div class="card-b"><div class="cx-lines">
@@ -153,7 +154,7 @@ Pages.painel = (function () {
     const ruimPrazo = x => x.bancada.pctPrazo != null && x.bancada.pctPrazo < 80;
     return `<div class="table-wrap"><table class="t eq-t"><thead><tr><th>Funcionário</th><th class="r">Vendas</th>${completa ? '<th class="r hide-sm">Ticket médio</th>' : ''}<th class="r">OS concl.</th><th class="r">No prazo</th>${completa ? '<th class="r hide-sm">Retornos</th>' : ''}<th class="r">Comissão</th></tr></thead><tbody>
       ${eq.map(x => { const V = x.vendas, B = Object.assign({}, x.bancada); B.faz = B.faz && (x.u.perfil === 'tecnico' || B.concluidas > 0 || B.fila.length > 0); const fila = B.faz ? B.fila.length : 0;
-        return `<tr class="click${x.u.id === sel ? ' sel' : ''}" data-fn="${x.u.id}" tabindex="0" title="Ver o desempenho de ${e(x.u.nome)}"><td><div class="eq-nome">${UI.avatar(x.u.nome, 'sm p-' + x.u.perfil)}<div><b>${e(x.u.nome)}</b><div class="sub">${[PERFIL_CURTO[x.u.perfil], V.n ? V.n + ' venda(s)' : '', fila ? fila + ' na fila' : '', !completa && B.retornos ? `<span class="${B.retornos > 1 ? 'txt-danger strong' : ''}">${B.retornos} retorno(s)</span>` : ''].filter(Boolean).join(' · ')}</div></div></div></td>
+        return `<tr class="click${x.u.id === sel ? ' sel' : ''}" data-fn="${x.u.id}" tabindex="0" title="Ver o desempenho de ${e(x.u.nome)}"><td><div class="eq-nome">${UI.avatar(x.u.nome, 'sm p-' + x.u.perfil)}<div><b>${e(x.u.nome)}</b><div class="sub">${[PERFIL_CURTO[x.u.perfil], V.n ? pl(V.n, 'venda', 'vendas') : '', fila ? fila + ' na fila' : '', !completa && B.retornos ? `<span class="${B.retornos > 1 ? 'txt-danger strong' : ''}">${pl(B.retornos, 'retorno', 'retornos')}</span>` : ''].filter(Boolean).join(' · ')}</div></div></div></td>
           <td class="r">${V.n ? F.moeda(V.fat) : '—'}</td>${completa ? `<td class="r hide-sm">${V.n ? F.moeda(V.ticket) : '—'}</td>` : ''}<td class="r">${B.faz ? B.concluidas : '—'}</td>
           <td class="r ${ruimPrazo(x) ? 'txt-danger' : ''}">${B.pctPrazo == null ? '—' : F.pct(B.pctPrazo)}</td>${completa ? `<td class="r hide-sm ${B.retornos > 1 ? 'txt-danger strong' : ''}">${B.faz ? B.retornos : '—'}</td>` : ''}<td class="r">${x.comissao ? F.moeda(x.comissao) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div>`;
@@ -165,23 +166,25 @@ Pages.painel = (function () {
     const V = d.vendas, B = d.bancada, AV = a.vendas, AB = a.bancada;
     const rot = rotuloDe(P), eq = DB.equipe(P.de, P.ate);
     const vende = fn.perfil !== 'tecnico' || V.n > 0, conserta = B.faz && (fn.perfil === 'tecnico' || B.concluidas > 0 || B.fila.length > 0);
+    const notaServ = d.pctServico ? `<div class="kpi-nota">conta na entrega da OS${d.comissaoAReceber ? `<b class="txt-ok">+ ${F.moeda(d.comissaoAReceber)} a receber quando ${d.nAReceber === 1 ? 'entregue' : 'entregues'}</b>` : ''}</div>` : '';
     const kpi = (ic, tone, rot, val, foot) => `<div class="card kpi"><div class="kpi-top"><span class="kpi-icon ${tone}">${icon(ic, 16)}</span>${rot}</div><div class="kpi-value">${val}</div><div class="kpi-foot">${foot}</div></div>`;
     const K = {
-      vendas: kpi('wallet', 'tone-blue', 'Vendas', F.moeda(V.fat), `${UI.delta(V.fat, AV.fat)} <span class="muted">${V.n} venda(s)</span>`),
+      vendas: kpi('wallet', 'tone-blue', 'Vendas', F.moeda(V.fat), `${UI.delta(V.fat, AV.fat)} <span class="muted">${pl(V.n, 'venda', 'vendas')}</span>`),
       ticket: kpi('receipt', 'tone-cyan', 'Ticket médio', F.moeda(V.ticket), `${UI.delta(V.ticket, AV.ticket)} <span class="muted">${V.pctAcessorio == null ? '' : F.pct(V.pctAcessorio) + ' com acessório'}</span>`),
       lucro: kpi('trendUp', 'tone-green', 'Lucro das vendas', F.moeda(V.lucro), `${UI.delta(V.lucro, AV.lucro)} <span class="muted">margem ${V.margem == null ? '—' : F.pct(V.margem)}</span>`),
       desc: kpi('percent', 'tone-warn', 'Descontos concedidos', F.moeda(V.descontos), `<span class="muted">${F.pct(V.pctDesconto)} do valor de tabela · ${V.nAutorizadas} com PIN do dono</span>`),
       concl: kpi('tool', 'tone-cyan', 'OS concluídas', B.concluidas, `${UI.delta(B.concluidas, AB.concluidas)} <span class="muted">${B.tempoMedioH == null ? '' : F.num(B.tempoMedioH, 1) + 'h por reparo'}</span>`),
       prazo: kpi('clock', 'tone-violet', 'Prontas no prazo', B.pctPrazo == null ? '—' : F.pct(B.pctPrazo), `${UI.delta(B.pctPrazo, AB.pctPrazo, { pontos: true })}`),
       ret: kpi('shield', B.retornos > 1 ? 'tone-red' : 'tone-green', 'Retorno em garantia', B.retornos, `<span class="${B.retornos > 1 ? 'txt-danger' : 'muted'}">${B.taxaRetorno == null ? 'sem OS concluídas' : F.pct(B.taxaRetorno) + ' das OS concluídas'}</span>`),
-      com: kpi('banknote', 'tone-green', 'Comissão', F.moeda(d.comissao), `${UI.delta(d.comissao, a.comissao)} <span class="muted">${d.baseServico ? 'sobre ' + F.moeda(d.baseServico) + ' de mão de obra' : d.baseVendas ? 'sobre ' + F.moeda(d.baseVendas) + ' em vendas' : 'sem comissão'}</span>`)
+      acess: kpi('tag', 'tone-violet', 'Levaram acessório', V.pctAcessorio == null ? '—' : F.pct(V.pctAcessorio), `${UI.delta(V.pctAcessorio, AV.pctAcessorio, { pontos: true })} <span class="muted">das vendas</span>`),
+      com: kpi('banknote', 'tone-green', 'Comissão', F.moeda(d.comissao), `${UI.delta(d.comissao, a.comissao)} <span class="muted">${d.baseServico ? 'sobre ' + F.moeda(d.baseServico) + ' de mão de obra' : d.baseVendas ? 'sobre ' + F.moeda(d.baseVendas) + ' em vendas' : d.pctServico ? '' : 'sem comissão'}</span>${notaServ}`)
     };
     const ordem = fn.perfil === 'tecnico' ? (V.n ? ['concl', 'prazo', 'ret', 'vendas'] : ['concl', 'prazo', 'ret', 'com'])
-      : fn.perfil === 'atendente' ? ['vendas', 'ticket', 'desc', 'com'] : conserta ? ['vendas', 'lucro', 'concl', 'prazo'] : ['vendas', 'ticket', 'lucro', 'desc'];
-    const resumo = [PERFIL_CURTO[fn.perfil], vende ? `${V.n} venda(s), ${F.moeda(V.fat)}` : '', d.balcao.osAbertas ? `${d.balcao.osAbertas} OS abertas no balcão` : '', conserta ? `${B.concluidas} OS concluídas` : '', d.comissao ? `comissão ${F.moeda(d.comissao)}` : ''].filter(Boolean).join(' · ');
+      : fn.perfil === 'atendente' ? ['vendas', 'ticket', 'desc', 'com'] : conserta ? ['vendas', 'lucro', 'concl', 'prazo'] : ['vendas', 'ticket', 'lucro', 'acess'];
+    const resumo = [PERFIL_CURTO[fn.perfil], vende ? `${pl(V.n, 'venda', 'vendas')}, ${F.moeda(V.fat)}` : '', d.balcao.osAbertas ? pl(d.balcao.osAbertas, 'OS aberta no balcão', 'OS abertas no balcão') : '', conserta ? pl(B.concluidas, 'OS concluída', 'OS concluídas') : '', d.comissao ? `comissão ${F.moeda(d.comissao)}` : ''].filter(Boolean).join(' · ');
     const destaque = fn.perfil === 'tecnico' && !V.n ? `concluiu ${B.concluidas} OS` : `vendeu ${F.moeda(V.fat)}`;
     const de14 = F.addDias(H, -13);
-    const mini = (rot, val, extra = '', cls = '') => `<div class="mini"><small>${rot}</small><b class="${cls}">${val}</b>${extra ? `<span class="xs muted"> · ${extra}</span>` : ''}</div>`;
+    const mini = (rot, val, extra = '', cls = '', nota = '') => `<div class="mini"><small>${rot}</small><b class="${cls}">${val}</b>${extra ? `<span class="xs muted"> · ${extra}</span>` : ''}${nota}</div>`;
 
     const secVendas = vende ? `<div class="pn-row">
         <div class="card"><div class="card-h"><h3>Vendas de ${e(F.primeiro(fn.nome))} por dia</h3><span class="sub">últimos 14 dias</span><div style="margin-left:auto">${UI.legenda(Object.keys(AREA_COR).map(k => ({ label: DB.AREAS[k], color: AREA_COR[k] })))}</div></div>
@@ -189,12 +192,12 @@ Pages.painel = (function () {
             <div class="area-res">${Object.keys(AREA_COR).map(k => `<div style="--c:${AREA_COR[k]}"><small>${DB.AREAS[k]}</small><b>${F.moeda(V.area[k])}</b><span>${V.fat ? F.pct(V.area[k] / V.fat * 100) + ' das vendas' : '—'} · ${rot}</span></div>`).join('')}</div></div></div>
         <div class="card"><div class="card-h"><h3>Como vende</h3><span class="sub">${rot}</span></div>
           <div class="semi-grid mt-s">
-            ${mini('Vendas', V.n, V.canceladas ? V.canceladas + ' cancelada(s)' : '')}
+            ${mini('Vendas', V.n, V.canceladas ? pl(V.canceladas, 'cancelada', 'canceladas') : '')}
             ${mini('Ticket médio', F.moeda(V.ticket))}
             ${mini('Levaram acessório', V.pctAcessorio == null ? '—' : F.pct(V.pctAcessorio))}
             ${mini('Margem das vendas', V.margem == null ? '—' : F.pct(V.margem), '', V.margem != null && V.margem < 20 ? 'txt-danger' : 'txt-ok')}
             ${mini('Vendas com desconto', V.nComDesconto, F.moeda(V.descontos))}
-            ${mini('Desconto com PIN do dono', V.nAutorizadas)}
+            ${fn.perfil === 'adm' ? mini('Lucro das vendas', F.moeda(V.lucro), '', V.lucro < 0 ? 'txt-danger' : '') : mini('Desconto com PIN do dono', V.nAutorizadas)}
             ${fn.perfil !== 'tecnico' ? mini('OS abertas no balcão', d.balcao.osAbertas) : ''}
             ${mini('Comissão sobre vendas', F.moeda(d.comissaoVendas), d.baseVendas ? 'base ' + F.moeda(d.baseVendas) : '')}
           </div></div>
@@ -208,9 +211,9 @@ Pages.painel = (function () {
             ${mini('Tempo médio de reparo', B.tempoMedioH == null ? '—' : F.num(B.tempoMedioH, 1) + 'h')}
             ${mini('Retornos em garantia', B.retornos, B.taxaRetorno == null ? '' : F.pct(B.taxaRetorno), B.retornos > 1 ? 'txt-danger' : '')}
             ${mini('Mão de obra gerada', F.moeda(B.maoDeObra))}
-            ${mini('Orçamentos aprovados', B.aprovacao == null ? '—' : F.pct(B.aprovacao), B.nRespostas ? B.nRespostas + ' resposta(s)' : '')}
+            ${mini('Orçamentos aprovados', B.aprovacao == null ? '—' : F.pct(B.aprovacao), B.nRespostas ? pl(B.nRespostas, 'resposta', 'respostas') : '')}
             ${mini('Na fila agora', B.fila.length)}
-            ${mini('Comissão de serviço', F.moeda(d.comissaoServico), d.baseServico ? 'base ' + F.moeda(d.baseServico) : '')}
+            ${mini('Comissão de serviço', F.moeda(d.comissaoServico), d.baseServico ? 'base ' + F.moeda(d.baseServico) : '', '', notaServ)}
           </div></div>
         <div class="card"><div class="card-h"><h3>Fila de ${e(F.primeiro(fn.nome))} agora</h3><span class="sub">${B.fila.length} OS em aberto</span></div>
           <div class="pf-fila">${B.fila.length ? B.fila.slice().sort((x, y) => (y.prioridade === 'urgente') - (x.prioridade === 'urgente') || x.previsao.localeCompare(y.previsao)).slice(0, 6).map(o => Pages.assistencia.cardOS(o, { compacto: true })).join('') + (B.fila.length > 6 ? `<a class="kb-more" href="#/assistencia">+${B.fila.length - 6} OS</a>` : '') : UI.empty('Nenhuma OS na fila.', 'check')}</div></div>
@@ -264,7 +267,7 @@ Pages.painel = (function () {
       </div>
       <div class="pn-row r2">
         <div class="card"><div class="card-h"><h3>Prontos para retirada</h3><span class="sub">mais antigos primeiro</span></div>
-          <div class="list mt-s">${prontos.map(o => { const d = F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H); return `<div class="li click" data-os="${o.id}"><span class="li-ico ${d > DB.S.cfg.alertas.prontoDias ? 'tone-red' : 'tone-green'}">${icon('phone2', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · pronto há ${d} dia(s)${o.semReparo ? ' · devolução' : ''} · ${F.moeda(DB.valorOS(o))}</span></div><button class="btn sm wa" data-wa="${o.id}">${icon('message', 13)}<span class="hide-sm"> Avisar</span></button></div>`; }).join('') || UI.empty('Nenhum aparelho esperando retirada.', 'check')}</div></div>
+          <div class="list mt-s">${prontos.map(o => { const d = F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H); return `<div class="li click" data-os="${o.id}"><span class="li-ico ${d > DB.S.cfg.alertas.prontoDias ? 'tone-red' : 'tone-green'}">${icon('phone2', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · pronto há ${pl(d, 'dia', 'dias')}${o.semReparo ? ' · devolução' : ''} · ${F.moeda(DB.valorOS(o))}</span></div><button class="btn sm wa" data-wa="${o.id}">${icon('message', 13)}<span class="hide-sm"> Avisar</span></button></div>`; }).join('') || UI.empty('Nenhum aparelho esperando retirada.', 'check')}</div></div>
         <div class="card"><div class="card-h"><h3>Orçamentos aguardando resposta</h3></div>
           <div class="list mt-s">${aguard.map(o => `<div class="li click" data-os="${o.id}"><span class="li-ico tone-blue">${icon('message', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · ${F.moeda(DB.valorOS(o))} · enviado ${o.orcamento.enviadoEm ? F.haQuanto(o.orcamento.enviadoEm) : '—'}</span></div><button class="btn sm wa" data-reenviar="${o.id}">${icon('message', 13)}<span class="hide-sm"> Reenviar</span></button></div>`).join('') || UI.empty('Nenhum orçamento pendente.', 'check')}</div></div>
       </div>
@@ -297,7 +300,7 @@ Pages.painel = (function () {
     const concl = DB.desempenhoTecnicos(H.slice(0, 8) + '01', H).find(t => t.t.id === U.id) || {};
     const COLS = Pages.assistencia.COLS;
     root.innerHTML = `
-      <div class="page-h"><div><h2 style="margin:0">${saudacao()}, ${e(F.primeiro(U.nome))}!</h2><div class="muted small">${fila.length} OS na sua bancada · ${urg.length} urgente(s) ou vencendo</div></div>
+      <div class="page-h"><div><h2 style="margin:0">${saudacao()}, ${e(F.primeiro(U.nome))}!</h2><div class="muted small">${fila.length} OS na sua bancada · ${urg.length} ${urg.length === 1 ? 'urgente' : 'urgentes'} ou vencendo</div></div>
         <button class="btn primary" id="tc-nova" style="margin-left:auto">${icon('plus', 16)} Nova OS <span class="kbd-in">F2</span></button></div>
       <div class="kpis">
         <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-warn">${icon('bolt', 16)}</span>Urgentes / vencendo</div><div class="kpi-value">${urg.length}</div><div class="kpi-foot">no topo da fila</div></div>
