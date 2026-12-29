@@ -596,7 +596,13 @@ a { color: var(--primary); }
 
 /* ------------------------------------------------------------- painel: filtro e desempenho por funcionário */
 .dl-func { margin-top: 8px; }
-.dl-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; opacity: .85; margin-right: 4px; text-transform: uppercase; letter-spacing: .05em; flex: none; }
+.dl-sel { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; height: 36px; border-radius: 99px; background: #fff; color: #3b2bd6; cursor: pointer; max-width: 100%; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .35); }
+.dl-sel > span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #6b5bd6; flex: none; }
+.dl-sel select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #1e1b4b; font: inherit; font-weight: 700; font-size: 14px; padding: 0 22px 0 0; margin-right: -20px; cursor: pointer; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.dl-sel select:focus { outline: none; }
+.dl-sel:focus-within { box-shadow: 0 0 0 3px rgba(255, 255, 255, .45); }
+.dl-sel > svg:last-child { pointer-events: none; flex: none; }
+.dl-sel option { color: #111; }
 .dl-tit .avatar.dl-av { width: 34px; height: 34px; font-size: 13px; vertical-align: -6px; margin-right: 4px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
 .eq-t tr.sel td { background: var(--primary-soft); }
 .eq-t tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }

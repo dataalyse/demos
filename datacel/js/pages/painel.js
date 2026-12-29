@@ -24,13 +24,13 @@ Pages.painel = (function () {
     const equipe = DB.S.usuarios.filter(u => u.ativo !== false);
     return `<div class="dl-filtros" role="group" aria-label="Período">${Object.entries(PR).map(([k, l]) => `<button class="${per === k ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}
           ${per === 'custom' ? `<input type="date" id="pc-de" value="${P.de}" max="${H}" aria-label="De"><span>até</span><input type="date" id="pc-ate" value="${P.ate}" max="${H}" aria-label="Até">` : ''}</div>
-        <div class="dl-filtros dl-func" role="group" aria-label="Funcionário"><span class="dl-lbl">${icon('users', 14)} Funcionário</span><button class="${func ? '' : 'on'}" data-func="">Toda a loja</button>${equipe.map(u => `<button class="${func === u.id ? 'on' : ''}" data-func="${u.id}">${e(F.primeiro(u.nome))}</button>`).join('')}</div>`;
+        <div class="dl-filtros dl-func"><label class="dl-sel" for="pn-func">${icon('users', 15)}<span>Funcionário</span><select id="pn-func" aria-label="Funcionário"><option value="">Toda a loja</option>${equipe.map(u => `<option value="${u.id}"${func === u.id ? ' selected' : ''}>${e(u.nome)} · ${PERFIL_CURTO[u.perfil]}</option>`).join('')}</select>${icon('chevronDown', 15)}</label></div>`;
   }
   function ligarFiltros(root, H) {
     $$('[data-per]', root).forEach(b => b.onclick = () => { per = b.dataset.per; if (per === 'custom' && !custom) custom = { de: F.addDias(H, -29), ate: H }; App.refresh(); });
     if (per === 'custom') ['#pc-de', '#pc-ate'].forEach(s => $(s).onchange = () => { const de = $('#pc-de').value, ate = $('#pc-ate').value; if (de && ate && de <= ate) { custom = { de, ate }; App.refresh(); } else UI.toast('Período inválido.', 'err'); });
     const verFunc = id => { func = id; App.refresh(); window.scrollTo(0, 0); };
-    $$('[data-func]', root).forEach(b => b.onclick = () => verFunc(b.dataset.func));
+    $('#pn-func', root).onchange = ev => verFunc(ev.target.value);
     $$('[data-fn]', root).forEach(tr => { tr.onclick = () => verFunc(tr.dataset.fn); tr.onkeydown = ev => { if (ev.key === 'Enter') verFunc(tr.dataset.fn); }; });
   }
 
