@@ -906,11 +906,11 @@ window.DB = (function () {
       custoAparelhos: area.aparelhos.custo, custoPecas: area.assistencia.custo, custoAcessorios: area.acessorios.custo
     };
   }
-  function porDia(de, ate) {
+  function porDia(de, ate, vendedorId) {
     const out = [];
     for (let d = de; d <= ate; d = F.addDias(d, 1)) {
       const m = { aparelhos: 0, assistencia: 0, acessorios: 0 };
-      vendasOk(d, d).forEach(v => linhasLiquidas(v).forEach(l => { m[l.area] += l.liquido; }));
+      vendasOk(d, d).filter(v => !vendedorId || v.vendedorId === vendedorId).forEach(v => linhasLiquidas(v).forEach(l => { m[l.area] += l.liquido; }));
       out.push({ dia: d, aparelhos: r2(m.aparelhos), assistencia: r2(m.assistencia), acessorios: r2(m.acessorios) });
     }
     return out;
@@ -948,6 +948,46 @@ window.DB = (function () {
         tempoMedioH: tempos.length ? tempos.reduce((s, x) => s + x, 0) / tempos.length : null, comissao: com[t.id] ? com[t.id].valor : 0, abertas: minhas.filter(o => OS_ABERTAS.includes(o.status)).length };
     });
   }
+  // Desempenho de um funcionário no período: vendas (como vendedor), balcão (OS abertas) e bancada (OS como técnico)
+  function desempenhoFuncionario(uid, de, ate) {
+    const u = usuario(uid);
+    const noPeriodo = ts => { const d = F.diaLocal(ts); return d >= de && d <= ate; };
+    const vs = vendasOk(de, ate).filter(v => v.vendedorId === uid);
+    const area = { aparelhos: 0, assistencia: 0, acessorios: 0 };
+    let fat = 0, custo = 0, taxas = 0, comis = 0, descontos = 0;
+    vs.forEach(v => {
+      fat += v.total; descontos += v.desconto;
+      taxas += v.pagamentos.reduce((s, p) => s + p.taxaValor, 0); comis += v.comissao.reduce((s, c) => s + c.valor, 0);
+      linhasLiquidas(v).forEach(l => { area[l.area] += l.liquido; custo += l.custo; });
+    });
+    Object.keys(area).forEach(k => { area[k] = r2(area[k]); });
+    const lucro = r2(fat - custo - taxas - comis);
+    const minhas = S.os.filter(o => o.tecnicoId === uid && !o.interna);
+    const concl = minhas.filter(o => { const p = ultimaEntrada(o, 'pronto'); return p && noPeriodo(p) && !o.semReparo; });
+    const noPrazo = concl.filter(o => F.diaLocal(ultimaEntrada(o, 'pronto')) <= o.previsao).length;
+    const retornos = S.os.filter(o => o.garantiaDe && noPeriodo(o.dt) && (os(o.garantiaDe) || {}).tecnicoId === uid);
+    const tempos = concl.map(o => { const ini = ultimaEntrada(o, 'em_reparo'), fim = ultimaEntrada(o, 'pronto'); return ini && fim ? (new Date(fim) - new Date(ini)) / 3600000 : null; }).filter(x => x != null);
+    const resp = minhas.filter(o => !o.garantiaDe && o.aprovacao && o.aprovacao.em && noPeriodo(o.aprovacao.em));
+    const nAprov = resp.filter(o => o.aprovacao.status === 'aprovado').length;
+    const com = comissoes(de, ate)[uid];
+    return {
+      u,
+      vendas: { n: vs.length, fat: r2(fat), ticket: vs.length ? r2(fat / vs.length) : 0, lucro, margem: fat ? lucro / fat * 100 : null, area,
+        descontos: r2(descontos), pctDesconto: fat + descontos ? descontos / (fat + descontos) * 100 : 0, nComDesconto: vs.filter(v => v.desconto > 0).length,
+        nAutorizadas: vs.filter(v => v.autorizadoPor).length, pctAcessorio: vs.length ? vs.filter(v => v.itens.some(l => l.tipo === 'acessorio')).length / vs.length * 100 : null,
+        canceladas: S.vendas.filter(v => v.vendedorId === uid && v.status === 'cancelada' && noPeriodo(v.dt)).length, lista: vs.slice().sort((a, b) => b.dt.localeCompare(a.dt)) },
+      balcao: { osAbertas: S.os.filter(o => o.atendenteId === uid && !o.interna && noPeriodo(o.dt)).length },
+      bancada: { concluidas: concl.length, pctPrazo: concl.length ? noPrazo / concl.length * 100 : null, retornos: retornos.length,
+        taxaRetorno: concl.length ? retornos.length / concl.length * 100 : null, tempoMedioH: tempos.length ? tempos.reduce((s, x) => s + x, 0) / tempos.length : null,
+        maoDeObra: r2(concl.reduce((s, o) => s + maoDeObraOS(o), 0)), aprovacao: resp.length ? nAprov / resp.length * 100 : null, nRespostas: resp.length,
+        fila: minhas.filter(o => OS_ABERTAS.includes(o.status) && o.status !== 'pronto'), lista: concl.slice().sort((a, b) => ultimaEntrada(b, 'pronto').localeCompare(ultimaEntrada(a, 'pronto'))),
+        faz: u && (u.perfil === 'tecnico' || u.fazReparo || minhas.length > 0) },
+      comissao: com ? com.valor : 0, baseVendas: com ? r2(com.baseVendas) : 0, baseServico: com ? r2(com.baseServico) : 0,
+      comissaoVendas: com ? r2(com.itens.filter(x => x.c.tipo !== 'servico').reduce((s, x) => s + x.c.valor, 0)) : 0,
+      comissaoServico: com ? r2(com.itens.filter(x => x.c.tipo === 'servico').reduce((s, x) => s + x.c.valor, 0)) : 0
+    };
+  }
+  const equipe = (de, ate) => S.usuarios.filter(u => u.ativo !== false).map(u => desempenhoFuncionario(u.id, de, ate));
   function resumoSeminovos() {
     const H = hoje(), mes = H.slice(0, 7);
     const av = S.aparelhos.filter(a => a.status === 'a_venda' || a.status === 'reservado');
@@ -1076,7 +1116,7 @@ window.DB = (function () {
     caixaAberto, abrirCaixa, movCaixa, resumoCaixa, fecharCaixa,
     AREA, AREAS, taxaPct, limiteDesconto, finalizarVenda, cancelarVenda, vendasOk, linhasLiquidas,
     CAT_CONTA, salvarConta, pagarConta, excluirConta, situacaoConta, comissoes, comissaoPaga, pagarComissao,
-    metricas, porDia, rankingModelos, desempenhoTecnicos, resumoSeminovos, financeiroPeriodo, periodo, alertas, buscaGlobal,
+    metricas, porDia, rankingModelos, desempenhoTecnicos, desempenhoFuncionario, equipe, resumoSeminovos, financeiroPeriodo, periodo, alertas, buscaGlobal,
     salvarCfg, salvarUsuario, exportar, importar, restaurarExemplo, comecarDoZero
   };
 })();

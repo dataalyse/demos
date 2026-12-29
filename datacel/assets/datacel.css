@@ -593,3 +593,15 @@ a { color: var(--primary); }
 .doc-qr span { display: block; font-size: .92em; color: #333; }
 .doc-qr small { display: block; margin-top: 3px; color: #555; }
 .pa-80mm .doc-qr { flex-direction: column; text-align: center; gap: 6px; border-style: dashed; }
+
+/* ------------------------------------------------------------- painel: filtro e desempenho por funcionário */
+.dl-func { margin-top: 8px; }
+.dl-lbl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; opacity: .85; margin-right: 4px; text-transform: uppercase; letter-spacing: .05em; flex: none; }
+.dl-tit .avatar.dl-av { width: 34px; height: 34px; font-size: 13px; vertical-align: -6px; margin-right: 4px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.eq-t tr.sel td { background: var(--primary-soft); }
+.eq-t tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.pn-row.r1 { grid-template-columns: minmax(0, 1fr); }
+.pf-fila { display: grid; gap: 8px; padding: 0 16px 16px; }
+.dl-tit .avatar.dl-av { display: inline-grid; place-items: center; }
+.eq-nome { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+.eq-nome b { font-weight: 600; }
