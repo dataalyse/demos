@@ -1,0 +1,105 @@
+/* =====================================================================
+   Kit painel Datalyse · v1  (usar junto com js/datalyse-painel.js)
+   Tudo que é da marca fica aqui. O tema da loja continua no CSS dela.
+   - Componentes (.dl-band, .dl-stats, .dl-filtros, .dl-sel, .dl-sign): valem em qualquer lugar.
+   - Clima do painel (fundo lilás, "D" de marca d'água, cards e cores): só dentro de .dl-kit.
+   - Verde/vermelho/amarelo do sistema NÃO são trocados: continuam dizendo bom/ruim/atenção.
+   Imagens esperadas na mesma pasta: dl-icon.png, dl-word.png, dl-d.png.
+   ===================================================================== */
+
+/* ------------------------------------------------------------- faixa do topo */
+.dl-band { position: relative; overflow: hidden; border-radius: 20px; padding: 20px 22px; color: #fff; background: linear-gradient(110deg, #4f3ef7 0%, #7b35d8 48%, #d92484 100%); box-shadow: 0 20px 44px -22px rgba(79, 62, 247, .8); margin-bottom: 18px; }
+.dl-band::after { content: ""; position: absolute; right: -30px; top: -40px; width: 230px; height: 250px; background: url(dl-d.png) no-repeat center / contain; opacity: .14; pointer-events: none; }
+.dl-top { display: flex; align-items: center; gap: 9px; position: relative; z-index: 1; flex-wrap: wrap; }
+.dl-top .ic { height: 28px; } .dl-top .wd { height: 15px; }
+.dl-top .tag { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12); border-radius: 99px; padding: 4px 10px; }
+.dl-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, .16); border-radius: 99px; padding: 4px 11px; }
+.dl-live i { width: 8px; height: 8px; border-radius: 50%; background: #6ee7b7; animation: dlpulse 1.4s infinite; }
+@keyframes dlpulse { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, .6); } 70% { box-shadow: 0 0 0 7px rgba(110, 231, 183, 0); } }
+.dl-tit { position: relative; z-index: 1; font-family: "Sora", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -.02em; margin-top: 14px; line-height: 1.25; }
+.dl-tit .avatar.dl-av { display: inline-grid; place-items: center; width: 34px; height: 34px; font-size: 13px; vertical-align: -6px; margin-right: 4px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+.dl-sub { position: relative; z-index: 1; font-size: 13.5px; opacity: .9; margin-top: 4px; }
+
+/* destaques dentro da faixa */
+.dl-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 10px; margin-top: 14px; }
+.dl-st { display: block; min-width: 0; padding: 10px 13px; border-radius: 14px; background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .24); color: #fff; text-decoration: none; transition: background .15s, transform .12s; }
+.dl-st.click { cursor: pointer; }
+.dl-st.click:hover { background: rgba(255, 255, 255, .22); transform: translateY(-1px); }
+.dl-st small { display: block; font-size: 11.5px; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-st b { display: block; font-family: "Sora", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-st em { display: block; font-style: normal; font-size: 11.5px; font-weight: 600; margin-top: 1px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-st em.up { color: #a7f3d0; } .dl-st em.down { color: #fecdd3; } .dl-st em.o { color: #fff; }
+
+/* filtros (período e funcionário) */
+.dl-filtros { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+.dl-filtros button { border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1); color: #fff; padding: 6px 13px; border-radius: 99px; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.dl-filtros button:hover { background: rgba(255, 255, 255, .2); }
+.dl-filtros button.on { background: #fff; color: #3b2bd6; border-color: #fff; }
+.dl-filtros input { padding: 5px 8px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .95); color: #1e1b4b; font-size: 12.5px; }
+.dl-func { margin-top: 8px; }
+.dl-sel { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; height: 36px; border-radius: 99px; background: #fff; color: #3b2bd6; cursor: pointer; max-width: 100%; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .35); }
+.dl-sel > span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #6b5bd6; flex: none; }
+.dl-sel select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #1e1b4b; font: inherit; font-weight: 700; font-size: 14px; padding: 0 22px 0 0; margin-right: -20px; cursor: pointer; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.dl-sel select:focus { outline: none; }
+.dl-sel:focus-within { box-shadow: 0 0 0 3px rgba(255, 255, 255, .45); }
+.dl-sel > svg:last-child { pointer-events: none; flex: none; }
+.dl-sel option { color: #111; }
+
+/* assinatura do rodapé */
+.dl-sign { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 24px 0 6px; font-size: 12px; color: var(--muted); }
+.dl-sign img { height: 18px; }
+.dl-sign b { font-family: "Sora", sans-serif; font-weight: 800; color: #4f3ef7; font-size: 14px; }
+:root[data-theme="dark"] .dl-sign b { color: #a99fff; }
+
+/* ------------------------------------------------------------- clima do painel (.dl-kit) */
+/* as cores valem só no conteúdo: o topo (botões Nova OS, Venda rápida…) segue a cor da loja */
+.dl-kit .content {
+  --primary: #4f3ef7; --primary-strong: #3c2fc4; --primary-soft: rgba(79, 62, 247, .09); --primary-ink: #fff;
+  --info: #4f3ef7; --info-soft: rgba(79, 62, 247, .09); --violet: #a43fd0; --violet-soft: rgba(164, 63, 208, .09);
+  --surface-2: #f8f7ff; --surface-3: #eeebfc; --border: #e7e3fa; --border-strong: #d5cff5;
+  --focus: 0 0 0 3px rgba(79, 62, 247, .25);
+}
+.dl-kit {
+  background: linear-gradient(180deg, rgba(79, 62, 247, .11) 0%, rgba(124, 92, 255, .07) 45%, rgba(217, 36, 132, .05) 100%);
+}
+:root[data-theme="dark"] .dl-kit .content {
+  --primary: #8f84f9; --primary-strong: #a99fff; --primary-soft: rgba(143, 132, 249, .15); --primary-ink: #fff;
+  --info: #a99fff; --info-soft: rgba(143, 132, 249, .14); --violet: #d39bf0; --violet-soft: rgba(211, 155, 240, .13);
+  --surface-2: #1b1934; --surface-3: #232046; --border: #2b2852; --border-strong: #3a3670;
+  --focus: 0 0 0 3px rgba(143, 132, 249, .32);
+}
+:root[data-theme="dark"] .dl-kit {
+  background: linear-gradient(180deg, rgba(79, 62, 247, .12) 0%, rgba(79, 62, 247, .06) 50%, rgba(217, 36, 132, .045) 100%);
+}
+/* "D" grande de marca d'água, atrás dos cards */
+.dl-kit .content { position: relative; }
+.dl-kit .content::before { content: ""; position: absolute; right: 40px; top: 250px; width: 250px; height: 270px; background: url(dl-d.png) no-repeat center / contain; opacity: .2; pointer-events: none; z-index: 0; }
+.dl-kit .content > * { position: relative; z-index: 1; }
+.dl-kit .card { background: rgba(255, 255, 255, .86); border-color: rgba(79, 62, 247, .13); }
+:root[data-theme="dark"] .dl-kit .card { background: rgba(24, 22, 44, .82); border-color: rgba(143, 132, 249, .16); }
+.dl-kit .t th { background: rgba(79, 62, 247, .045); }
+/* ícones dos indicadores na paleta da marca (menos os de alerta, que seguem vermelho/amarelo) */
+.dl-kit .kpi .kpi-icon:not(.tone-red):not(.tone-warn) { background: rgba(79, 62, 247, .1); color: #4f3ef7; }
+.dl-kit .kpi:nth-child(2) .kpi-icon:not(.tone-red):not(.tone-warn) { background: rgba(217, 36, 132, .1); color: #d92484; }
+.dl-kit .kpi:nth-child(3) .kpi-icon:not(.tone-red):not(.tone-warn) { background: rgba(44, 75, 216, .1); color: #2c4bd8; }
+.dl-kit .kpi:nth-child(4) .kpi-icon:not(.tone-red):not(.tone-warn) { background: rgba(164, 63, 208, .1); color: #a43fd0; }
+:root[data-theme="dark"] .dl-kit .kpi .kpi-icon:not(.tone-red):not(.tone-warn) { filter: brightness(1.6); }
+.dl-kit .bar:not(.warn):not(.red) > i { background: linear-gradient(90deg, #4f3ef7, #d92484); }
+.dl-kit .btn.primary { box-shadow: 0 6px 16px -8px rgba(79, 62, 247, .7); }
+
+/* ------------------------------------------------------------- celular */
+@media (max-width: 760px) {
+  .dl-kit .content::before { width: 110px; height: 120px; right: 10px; top: auto; bottom: 120px; opacity: .14; }
+}
+@media (max-width: 600px) {
+  .dl-band { padding: 16px; border-radius: 16px; }
+  .dl-tit { font-size: 18px; }
+  .dl-top .tag { display: none; }
+  .dl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .dl-st { padding: 8px 9px; border-radius: 12px; }
+  .dl-st small { font-size: 10.5px; white-space: normal; line-height: 1.25; }
+  .dl-st b { font-size: 16px; }
+  .dl-st em { font-size: 10.5px; white-space: normal; line-height: 1.25; }
+  .dl-filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .dl-filtros button { flex: none; }
+}

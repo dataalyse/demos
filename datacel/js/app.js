@@ -113,6 +113,7 @@ window.App = (function () {
     root.innerHTML = '';
     root.className = 'content page-enter';
     document.querySelector('.main').classList.toggle('is-painel', r.id === 'painel');
+    document.querySelector('.main').classList.toggle('dl-kit', r.id === 'painel' && DB.U && DB.U.perfil === 'adm'); // painel do dono: kit Datalyse
     void root.offsetWidth;
     page.render(root, params || {});
     window.scrollTo(0, 0);

@@ -1,8 +1,10 @@
-// Painel: ADM (gestão completa, faixa Datalyse), Atendente (balcão) e Técnico (bancada)
+// Painel: ADM (gestão completa, com o kit painel Datalyse), Atendente (balcão) e Técnico (bancada)
 window.Pages = window.Pages || {};
 Pages.painel = (function () {
   const { icon, $, $$ } = UI, e = F.esc;
-  const AREA_COR = { aparelhos: '#2563EB', assistencia: '#06B6D4', acessorios: '#8B5CF6' };
+  // Cores das áreas: paleta do kit Datalyse (muda com o tema claro/escuro)
+  let AREA_COR = {};
+  const coresAreas = () => { const c = DLKit.cores(); AREA_COR = { aparelhos: c[0], assistencia: c[1], acessorios: c[2] }; };
   const FORMAS_ORD = ['pix', 'dinheiro', 'debito', 'credito', 'parcelado'];
   let per = 'mes', custom = null, func = '';
   const PR = { hoje: 'Hoje', '7d': '7 dias', mes: 'Mês', mes_ant: 'Mês anterior', custom: 'Personalizado' };
@@ -38,6 +40,7 @@ Pages.painel = (function () {
   function adm(root) {
     const H = DB.hoje();
     const P = periodoAtual();
+    coresAreas();
     const fn = func && DB.usuario(func);
     if (fn) return funcionario(root, fn, P, H);
     func = '';
@@ -55,14 +58,15 @@ Pages.painel = (function () {
     const ultimas = DB.S.vendas.slice().sort((x, y) => y.dt.localeCompare(x.dt)).slice(0, 6);
     const contas = DB.S.contasPagar.filter(c => !c.pagoEm && c.vencimento <= F.addDias(H, 7)).sort((x, y) => x.vencimento.localeCompare(y.vencimento));
     const rotuloPer = rotuloDe(P);
+    const atrasadas = abertas.filter(o => o.status !== 'pronto' && o.previsao < H).length;
+    const stats = [
+      { rot: 'OS em aberto', val: abertas.length, nota: atrasadas ? pl(atrasadas, 'atrasada', 'atrasadas') : 'nenhuma atrasada', tom: atrasadas ? 'down' : 'up', href: '#/assistencia' },
+      { rot: 'Seminovos na vitrine', val: sn.aVenda, nota: `${F.moeda(sn.lucroPrevisto)} de lucro previsto`, tom: 'o', href: '#/seminovos' },
+      { rot: 'Alertas', val: al.length, nota: novos ? pl(novos, 'novidade', 'novidades') : al.length ? 'clique para ver' : 'tudo em ordem', tom: novos ? 'o' : al.length ? 'o' : 'up', id: 'pn-ir-alertas' }
+    ];
 
     root.innerHTML = `
-      <section class="dl-band">
-        <div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd" src="assets/dl-word.png" alt="Datalyse"><span class="tag">Painel de gestão</span><span class="dl-live"><i></i>Atualizado agora</span></div>
-        <div class="dl-tit">${saudacao()}, ${e(F.primeiro(DB.U.nome))}. A ${e(DB.S.cfg.loja.nome)} faturou ${F.moeda(m.fat)} ${rotuloPer}.</div>
-        <div class="dl-sub">${DB.osAbertas().filter(o => !o.interna).length} OS em aberto · ${pl(sn.aVenda, 'seminovo na vitrine', 'seminovos na vitrine')} · ${pl(al.length, 'alerta', 'alertas')}${novos ? ` · <b>${pl(novos, 'novidade', 'novidades')}</b>` : ''}</div>
-        ${filtros(P, H)}
-      </section>
+      ${DLKit.faixa({ tag: 'Painel de gestão', titulo: `${saudacao()}, ${e(F.primeiro(DB.U.nome))}. A ${e(DB.S.cfg.loja.nome)} faturou ${F.moeda(m.fat)} ${rotuloPer}.`, stats, extra: filtros(P, H) })}
 
       <div class="kpis pn-kpis">
         <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('wallet', 16)}</span>Faturamento</div><div class="kpi-value">${F.moeda(m.fat)}</div><div class="kpi-foot">${UI.delta(m.fat, a.fat)} <span class="muted">vs. ${P.rotulo}</span></div></div>
@@ -81,7 +85,7 @@ Pages.painel = (function () {
           <div class="card-b"><div id="pn-areas"></div>
             <div class="area-res">${Object.keys(AREA_COR).map(k => { const x = m.area[k]; return `<div style="--c:${AREA_COR[k]}"><small>${DB.AREAS[k]}</small><b>${F.moeda(x.fat)}</b><span>lucro ${F.moeda(x.lucro)} · ${F.pct(x.margem)}</span></div>`; }).join('')}</div>
           </div></div>
-        <div class="card"><div class="card-h"><h3>Alertas</h3>${novos ? `<span class="badge tone-red">${pl(novos, 'novo', 'novos')}</span>` : ''}<span class="sub" style="margin-left:auto">clique para resolver</span></div>
+        <div class="card" id="pn-alertas"><div class="card-h"><h3>Alertas</h3>${novos ? `<span class="badge tone-red">${pl(novos, 'novo', 'novos')}</span>` : ''}<span class="sub" style="margin-left:auto">clique para resolver</span></div>
           <div class="alerts mt-s">${al.length ? al.map((x, i) => `<div class="al" data-al="${i}" tabindex="0" role="button"><span class="li-ico tone-${x.tone === 'red' ? 'red' : x.tone === 'warn' ? 'warn' : x.tone}">${icon(x.ico, 15)}</span><div class="txt">${e(x.txt)}${x.novo ? '<span class="novo">NOVO</span>' : ''}</div>${icon('chevronRight', 15)}</div>`).join('') : UI.empty('Tudo em ordem por aqui.', 'check')}</div>
         </div>
       </div>
@@ -133,11 +137,14 @@ Pages.painel = (function () {
         <div class="card"><div class="card-h"><h3>Contas a vencer</h3><span class="sub">próximos 7 dias</span><a class="btn sm ghost" style="margin-left:auto" href="#/financeiro?aba=contas">Contas ${icon('arrowRight', 14)}</a></div>
           <div class="list mt-s">${contas.length ? contas.map(c => { const s = DB.situacaoConta(c); return `<a class="li click" href="#/financeiro?aba=contas${s === 'vencida' ? '&f=vencidas' : ''}"><span class="li-ico ${s === 'vencida' ? 'tone-red' : s === 'vence_hoje' ? 'tone-warn' : 'tone-blue'}">${icon('calendar', 15)}</span><div class="li-main"><b>${e(c.desc)}</b><span>${s === 'vencida' ? 'venceu' : 'vence'} ${F.data(c.vencimento)}</span></div><b>${F.moeda(c.valor)}</b></a>`; }).join('') : UI.empty('Nada vencendo nos próximos dias.', 'check')}</div></div>
       </div>
-      <div class="dl-sign">Inteligência de dados por <img src="assets/dl-icon.png" alt=""><b>datalyse</b></div>`;
+      ${DLKit.assinatura()}`;
 
 
     graficoDias($('#pn-areas'), dias);
     ligarFiltros(root, H);
+    const irAlertas = $('#pn-ir-alertas', root);
+    const rolarAlertas = () => { const c = $('#pn-alertas', root); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    irAlertas.onclick = rolarAlertas; irAlertas.onkeydown = ev => { if (ev.key === 'Enter') rolarAlertas(); };
     $$('[data-al]', root).forEach(x => { const go = () => { const it = al[+x.dataset.al]; if (it.novo) DB.marcarEventosLidos(); App.go(it.go[0], it.go[1]); }; x.onclick = go; x.onkeydown = ev => { if (ev.key === 'Enter') go(); }; });
     Pages.assistencia.ligarCards(root);
     $('#pn-cot').onclick = () => Pages.estoque.cotacao();
@@ -184,6 +191,20 @@ Pages.painel = (function () {
     const resumo = [PERFIL_CURTO[fn.perfil], vende ? `${pl(V.n, 'venda', 'vendas')}, ${F.moeda(V.fat)}` : '', d.balcao.osAbertas ? pl(d.balcao.osAbertas, 'OS aberta no balcão', 'OS abertas no balcão') : '', conserta ? pl(B.concluidas, 'OS concluída', 'OS concluídas') : '', d.comissao ? `comissão ${F.moeda(d.comissao)}` : ''].filter(Boolean).join(' · ');
     const destaque = fn.perfil === 'tecnico' && !V.n ? `concluiu ${B.concluidas} OS` : `vendeu ${F.moeda(V.fat)}`;
     const de14 = F.addDias(H, -13);
+    // destaques: posição na equipe, participação na loja e o que está nas mãos agora
+    const porVenda = !(fn.perfil === 'tecnico' && !V.n);
+    const valorDe = x => porVenda ? x.vendas.fat : x.bancada.concluidas;
+    const comp = eq.filter(x => porVenda ? x.vendas.n > 0 || x.u.id === fn.id : x.bancada.faz && (x.u.perfil === 'tecnico' || x.bancada.concluidas > 0) || x.u.id === fn.id);
+    const posicao = 1 + comp.filter(x => x.u.id !== fn.id && valorDe(x) > valorDe(d)).length;
+    const totalLoja = comp.reduce((s, x) => s + valorDe(x), 0);
+    const part = totalLoja ? valorDe(d) / totalLoja * 100 : null;
+    const urgFila = B.fila.filter(o => o.prioridade === 'urgente' || o.previsao <= H).length;
+    const stats = [
+      { rot: 'Posição na equipe', val: `${posicao}º`, nota: `de ${comp.length} em ${porVenda ? 'vendas' : 'OS concluídas'}`, tom: posicao === 1 ? 'up' : 'o' },
+      { rot: 'Participação na loja', val: part == null ? '—' : F.pct(part), nota: porVenda ? 'das vendas da equipe' : 'das OS concluídas', tom: 'o' },
+      conserta ? { rot: 'Na fila agora', val: B.fila.length, nota: urgFila ? pl(urgFila, 'urgente ou vencendo', 'urgentes ou vencendo') : 'nada urgente', tom: urgFila ? 'down' : 'up' }
+        : { rot: 'OS abertas no balcão', val: d.balcao.osAbertas, nota: rot, tom: 'o' }
+    ];
     const mini = (rot, val, extra = '', cls = '', nota = '') => `<div class="mini"><small>${rot}</small><b class="${cls}">${val}</b>${extra ? `<span class="xs muted"> · ${extra}</span>` : ''}${nota}</div>`;
 
     const secVendas = vende ? `<div class="pn-row">
@@ -225,17 +246,12 @@ Pages.painel = (function () {
         <div class="list mt-s">${B.lista.length ? B.lista.slice(0, 6).map(o => { const pr = DB.ultimaEntrada(o, 'pronto'), atrasou = F.diaLocal(pr) > o.previsao; return `<div class="li click" data-os="${o.id}"><span class="li-ico ${atrasou ? 'tone-warn' : 'tone-cyan'}">${icon('tool', 15)}</span><div class="li-main"><b>OS #${o.num} · ${e(DB.descOS(o))}</b><span>pronta ${F.dataHora(pr)} · ${atrasou ? `<span class="txt-warn">depois da previsão (${F.data(o.previsao)})</span>` : 'no prazo'}</span></div><b>${F.moeda(DB.valorOS(o))}</b></div>`; }).join('') : UI.empty('Nenhuma OS concluída no período.')}</div></div>` : '';
 
     root.innerHTML = `
-      <section class="dl-band">
-        <div class="dl-top"><img class="ic" src="assets/dl-icon.png" alt=""><img class="wd" src="assets/dl-word.png" alt="Datalyse"><span class="tag">Desempenho individual</span><span class="dl-live"><i></i>Atualizado agora</span></div>
-        <div class="dl-tit">${UI.avatar(fn.nome, 'p-' + fn.perfil + ' dl-av')} ${e(fn.nome)} ${destaque} ${rot}.</div>
-        <div class="dl-sub">${e(resumo)}</div>
-        ${filtros(P, H)}
-      </section>
+      ${DLKit.faixa({ tag: 'Desempenho individual', titulo: `${UI.avatar(fn.nome, 'p-' + fn.perfil + ' dl-av')} ${e(fn.nome)} ${destaque} ${rot}.`, sub: e(resumo), stats, extra: filtros(P, H) })}
       <div class="kpis pn-kpis">${ordem.map(k => K[k]).join('')}</div>
       ${secVendas}${secBancada}
       <div class="card mt"><div class="card-h"><h3>Comparação com a equipe</h3><span class="sub">${rot} · clique para trocar de funcionário</span></div>${tabelaEquipe(eq, fn.id, true)}</div>
       ${listaVendas || listaOS ? `<div class="pn-row ${listaVendas && listaOS ? 'r2' : 'r1'}">${listaVendas}${listaOS}</div>` : ''}
-      <div class="dl-sign">Inteligência de dados por <img src="assets/dl-icon.png" alt=""><b>datalyse</b></div>`;
+      ${DLKit.assinatura()}`;
 
     if (vende) graficoDias($('#pf-dias'), DB.porDia(de14, H, fn.id));
     ligarFiltros(root, H);
