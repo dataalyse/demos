@@ -73,7 +73,7 @@
 }
 /* Um "D" só, grande: aparece através da faixa translúcida e continua no fundo, atrás dos cards */
 .dl-kit .content { position: relative; }
-.dl-kit .content::before { content: ""; position: absolute; right: 36px; top: 50px; width: 350px; height: 376px; background: url(dl-d.png) no-repeat center / contain; opacity: .5; pointer-events: none; z-index: 0; }
+.dl-kit .content::before { content: ""; position: absolute; right: 44px; top: 58px; width: 300px; height: 323px; background: url(dl-d.png) no-repeat center / contain; opacity: .5; pointer-events: none; z-index: 0; }
 :root[data-theme="dark"] .dl-kit .content::before { opacity: .7; }
 .dl-kit .content > * { position: relative; z-index: 1; }
 .dl-kit .dl-band { background: linear-gradient(110deg, rgba(79, 62, 247, .9) 0%, rgba(123, 53, 216, .8) 50%, rgba(217, 36, 132, .7) 100%); box-shadow: 0 20px 44px -24px rgba(79, 62, 247, .65); }
@@ -92,7 +92,7 @@
 
 /* ------------------------------------------------------------- celular */
 @media (max-width: 760px) {
-  .dl-kit .content::before { width: 168px; height: 181px; right: 6px; top: 32px; }
+  .dl-kit .content::before { width: 144px; height: 155px; right: 8px; top: 36px; }
 }
 @media (max-width: 600px) {
   .dl-band { padding: 16px; border-radius: 16px; }
