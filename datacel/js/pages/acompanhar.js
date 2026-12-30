@@ -129,6 +129,7 @@ Pages.acompanhar = (function () {
       <div class="ac-lbl">Defeito relatado</div><p class="ac-txt">${e([o.defeitos.join(', '), o.defeitoRelatado].filter(Boolean).join(' · ') || '—')}</p>
       ${ck.length ? `<div class="ac-lbl">Checklist de entrada</div><div class="ac-ck">${ck.map(([k, v]) => { const x = CK[v] || CK.nt; return `<span class="${x[0]}">${icon(x[1], 12)} ${e(k)}<small>${x[2]}</small></span>`; }).join('')}</div>` : ''}
       ${o.acessoriosDeixados.length ? `<div class="ac-lbl">Acessórios deixados</div><p class="ac-txt">${e(o.acessoriosDeixados.join(', '))}</p>` : ''}
+      ${o.termoRisco ? `<div class="ac-lbl">Termo de responsabilidade</div><p class="ac-txt">Você foi avisado(a) destes riscos: ${e(o.termoRisco.riscos.concat(o.termoRisco.obs ? [o.termoRisco.obs] : []).join('; '))}.${o.termoRisco.assinadoEm ? ` Assinado em ${F.dataHora(o.termoRisco.assinadoEm)}.` : ''}</p>` : ''}
       ${o.fotosEntrada.length ? `<div class="ac-lbl">Fotos de entrada</div><div class="fotos-view">${o.fotosEntrada.map(src => `<img src="${src}" alt="Foto de entrada do aparelho">`).join('')}</div>` : ''}</div>`);
 
     if (o.status !== 'pronto') secoes.push(`<a class="btn wa block ac-wa" href="${whatsLoja(o)}" target="_blank" rel="noopener">${icon('message', 17)} Falar com a loja no WhatsApp</a>`);

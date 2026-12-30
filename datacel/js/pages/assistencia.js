@@ -29,7 +29,7 @@ Pages.assistencia = (function () {
     }
     else if (col === 'em_reparo' && o.status === 'aprovado') ext = `<div class="ext">Aprovado · na fila da bancada</div>`;
     return `<div class="kb-card ${late ? 'late' : ''}" data-os="${o.id}" draggable="${compacto ? 'false' : 'true'}" style="--c:${(COLS.find(c => c.id === col) || {}).c || 'var(--border)'}">
-      <div class="t1"><b>#${o.num}</b>${o.prioridade === 'urgente' ? '<span class="tag-u">Urgente</span>' : ''}${o.garantiaDe ? '<span class="tag-g">Garantia</span>' : ''}${o.interna ? '<span class="tag-i">Interna</span>' : ''}<span class="tm" title="Tempo nesta etapa">${late ? '⚠ ' : ''}${F.haQuanto(desde)}</span></div>
+      <div class="t1"><b>#${o.num}</b>${o.prioridade === 'urgente' ? '<span class="tag-u">Urgente</span>' : ''}${o.garantiaDe ? '<span class="tag-g">Garantia</span>' : ''}${o.interna ? '<span class="tag-i">Interna</span>' : ''}${o.termoRisco ? `<span class="tag-r${o.termoRisco.assinadoEm ? '' : ' pend'}" title="${o.termoRisco.assinadoEm ? 'Termo de risco assinado' : 'Termo de risco sem assinatura'}">${icon('doc', 11)}${o.termoRisco.assinadoEm ? '' : ' assinar'}</span>` : ''}<span class="tm" title="Tempo nesta etapa">${late ? '⚠ ' : ''}${F.haQuanto(desde)}</span></div>
       <div class="nm">${e(o.clienteId ? DB.nomeCliente(o.clienteId) : 'Revisão de seminovo')}</div>
       <div class="ds">${e(DB.descOS(o))} · ${e(o.defeitos.join(', ') || o.defeitoRelatado)}</div>
       ${compacto ? '' : `<div class="ft"><span class="pill">${icon('user', 11)} ${e(tec ? tec.nome : '—')}</span><span class="pill ${o.previsao < H && !['pronto', 'entregue'].includes(o.status) ? 'txt-danger' : ''}">${icon('calendar', 11)} ${F.dataCurta(o.previsao)}</span></div>`}
@@ -194,7 +194,7 @@ Pages.assistencia = (function () {
       body: `
         ${interna ? '' : `<div class="form-sec"><h4>${icon('user', 16)} Cliente</h4><div id="no-cli"></div></div>`}
         <div class="form-sec"><h4>${icon('phone2', 16)} Aparelho</h4>
-          <div class="form-grid g3" style="grid-template-columns:1fr 1.4fr 1fr 1.4fr">
+          <div class="form-grid g3 no-ap" style="grid-template-columns:1fr 1.4fr 1fr 1.4fr">
             <div class="field"><label>Marca</label><input class="input" name="marca" value="${e(apBase.marca)}" list="dl-marcas" placeholder="Apple, Samsung…"></div>
             <div class="field"><label>Modelo</label><input class="input" name="modelo" value="${e(apBase.modelo)}" list="${dlm}" placeholder="Ex.: iPhone 11" autocomplete="off"></div>
             <div class="field"><label>Cor</label><input class="input" name="cor" value="${e(apBase.cor)}"></div>
@@ -217,8 +217,20 @@ Pages.assistencia = (function () {
           <div class="form-sec" style="margin:0"><h4>${icon('box', 16)} Acessórios deixados</h4><div class="chips">${DB.ACESS_DEIXADOS.map(a => `<label class="ck-chip"><input type="checkbox" value="${e(a)}">${e(a)}</label>`).join('')}</div></div>
           <div class="form-sec" style="margin:0"><h4>${icon('camera', 16)} Fotos de entrada <span class="muted xs">(até 4)</span></h4><div id="no-fotos"></div></div>
         </div>
+        ${orig || interna ? '' : `<div class="form-sec mt tr-sec" id="tr-sec"><h4>${icon('doc', 16)} Termo de responsabilidade</h4>
+          <label class="check"><input type="checkbox" id="tr-on"> Este reparo tem risco: o cliente assina o termo agora, antes de deixar o aparelho</label>
+          <div id="tr-box" class="hide">
+            <div class="chips mt-s" id="tr-riscos">${DB.RISCOS.map(r => `<button type="button" class="chip" data-r="${e(r)}">${e(r)}</button>`).join('')}</div>
+            <input class="input mt-s" name="tr-obs" placeholder="Outro risco ou observação (opcional)">
+            <div class="tr-forma mt-s" role="radiogroup" aria-label="Como o cliente assina">
+              <label class="ck-chip on"><input type="radio" name="tr-forma" value="papel" checked>${icon('printer', 14)} Assinar no papel <span class="tr-rec">recomendado</span></label>
+              <label class="ck-chip"><input type="radio" name="tr-forma" value="tela">${icon('edit', 14)} Assinar na tela</label>
+            </div>
+            <div class="hint mt-s" id="tr-hint">Ao salvar, o sistema abre o termo para imprimir. O cliente assina no balcão e você confirma.</div>
+            <div id="tr-ass" class="hide mt-s"></div>
+          </div></div>`}
         <div class="form-sec mt"><h4>${icon('tool', 16)} Bancada</h4>
-          <div class="form-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+          <div class="form-grid no-banc" style="grid-template-columns:repeat(4,minmax(0,1fr))">
             <div class="field"><label>Técnico responsável</label><select class="select" name="tecnico">${DB.tecnicos().map(t => `<option value="${t.id}" ${t.id === tecPadrao ? 'selected' : ''}>${e(t.nome)}</option>`).join('')}</select></div>
             <div class="field"><label>Prioridade</label><select class="select" name="prioridade"><option value="normal">Normal</option><option value="urgente">Urgente</option></select></div>
             <div class="field"><label>Previsão de entrega</label><input class="input" type="date" name="previsao" value="${F.addDias(DB.hoje(), orig ? 1 : 2)}" min="${DB.hoje()}"></div>
@@ -231,6 +243,25 @@ Pages.assistencia = (function () {
     UI.padrao($('#no-pad', m.el), { onChange: v => { padraoV = v; } });
     UI.fotos($('#no-fotos', m.el), { onChange: v => { fotosV = v; } });
     UI.ligarChecklist3(m.el);
+    // termo de responsabilidade
+    let trRiscos = [], trAss = '';
+    const SUGESTAO = { Molhou: ['Aparelho chegou molhado ou oxidado', 'Risco de perder os dados do aparelho'], 'Não liga': ['Aparelho não liga: funções não testadas na entrada', 'Risco de perder os dados do aparelho'], 'Tela quebrada': ['Tela pode trincar ou soltar ao desmontar'] };
+    const trOn = $('#tr-on', m.el);
+    const marcarRiscos = () => $$('#tr-riscos .chip', m.el).forEach(b => b.classList.toggle('on', trRiscos.includes(b.dataset.r)));
+    if (trOn) {
+      trOn.onchange = () => {
+        $('#tr-box', m.el).classList.toggle('hide', !trOn.checked);
+        if (trOn.checked && !trRiscos.length) { defeitos.forEach(d => (SUGESTAO[d] || []).forEach(r => { if (!trRiscos.includes(r)) trRiscos.push(r); })); marcarRiscos(); }
+      };
+      $$('#tr-riscos .chip', m.el).forEach(b => b.onclick = () => { const r = b.dataset.r; trRiscos = trRiscos.includes(r) ? trRiscos.filter(x => x !== r) : trRiscos.concat(r); marcarRiscos(); });
+      UI.assinatura($('#tr-ass', m.el), { onChange: v => { trAss = v; } });
+      $$('[name="tr-forma"]', m.el).forEach(i => i.addEventListener('change', () => {
+        $$('.tr-forma .ck-chip', m.el).forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+        const tela = i.value === 'tela' && i.checked;
+        $('#tr-ass', m.el).classList.toggle('hide', !tela);
+        $('#tr-hint', m.el).textContent = tela ? 'Entregue o aparelho da loja para o cliente assinar abaixo.' : 'Ao salvar, o sistema abre o termo para imprimir. O cliente assina no balcão e você confirma.';
+      }));
+    }
     $$('#no-def .chip', m.el).forEach(b => b.onclick = () => { const d = b.dataset.d; defeitos = defeitos.includes(d) ? defeitos.filter(x => x !== d) : defeitos.concat(d); b.classList.toggle('on'); });
     $$('.ck-chip input', m.el).forEach(i => i.onchange = () => i.parentElement.classList.toggle('on', i.checked));
     const f = n => $(`[name="${n}"]`, m.el);
@@ -257,7 +288,8 @@ Pages.assistencia = (function () {
         senha: f('senha').value, padraoDesenho: padraoV, defeitoRelatado: f('defeito').value.replace(/^Retorno: $/, '').trim(), defeitos,
         checklistEntrada: UI.lerChecklist3(m.el), acessoriosDeixados: $$('.ck-chip input:checked', m.el).map(i => i.value), fotosEntrada: fotosV,
         tecnicoId: f('tecnico').value, prioridade: f('prioridade').value, previsao: f('previsao').value, taxaDiagnostico: F.parseNum(f('taxa').value) || 0,
-        garantiaDe: orig ? orig.id : null, interna, aparelhoId: apInt ? apInt.id : null
+        garantiaDe: orig ? orig.id : null, interna, aparelhoId: apInt ? apInt.id : null,
+        termoRisco: trOn && trOn.checked ? { riscos: trRiscos, obs: f('tr-obs').value, forma: ($('[name="tr-forma"]:checked', m.el) || {}).value, assinatura: trAss } : null
       };
       if (orig && !d.defeitoRelatado) d.defeitoRelatado = 'Retorno em garantia';
       const o = UI.run(() => DB.abrirOS(d));
@@ -265,8 +297,18 @@ Pages.assistencia = (function () {
       m.close();
       if (App.atual && ['assistencia', 'painel', 'seminovos'].includes(App.atual.id)) App.refresh(); else App.go('assistencia');
       if (interna) { UI.toast(`OS interna #${o.num} aberta para ${DB.nomeUsuario(o.tecnicoId)}.`); return; }
-      const s = UI.modal({ title: `OS #${o.num} aberta`, size: 'sm', body: `<div class="sucesso"><div class="success-ring">${icon('check', 34)}</div><h3>OS nº ${o.num}</h3><p class="muted">${e(DB.nomeCliente(o.clienteId))} · ${e(DB.descOS(o))}<br>Técnico: ${e(DB.nomeUsuario(o.tecnicoId))} · previsão ${F.data(o.previsao)}</p></div>`,
+      const termoBox = () => !o.termoRisco ? '' : o.termoRisco.assinadoEm
+        ? `<div class="alert ok tr-ok">${icon('check', 16)}<div>Termo de responsabilidade assinado ${o.termoRisco.forma === 'tela' ? 'na tela' : 'no papel'} às ${F.dataHora(o.termoRisco.assinadoEm).split(' ').pop()}.</div></div>`
+        : `<div class="alert warn tr-pend">${icon('doc', 16)}<div><b>Agora: imprima o termo e peça a assinatura do cliente.</b><div class="row wrap mt-s"><button class="btn sm primary" data-tr-print>${icon('printer', 14)} Imprimir termo</button><button class="btn sm ok" data-tr-ok>${icon('check', 14)} Cliente assinou</button></div></div></div>`;
+      const s = UI.modal({ title: `OS #${o.num} aberta`, size: 'sm', body: `<div class="sucesso"><div class="success-ring">${icon('check', 34)}</div><h3>OS nº ${o.num}</h3><p class="muted">${e(DB.nomeCliente(o.clienteId))} · ${e(DB.descOS(o))}<br>Técnico: ${e(DB.nomeUsuario(o.tecnicoId))} · previsão ${F.data(o.previsao)}</p></div><div id="tr-suc">${termoBox()}</div>`,
         footer: `<button class="btn" data-abrir>Abrir OS</button><button class="btn" data-print>${icon('printer', 15)} Imprimir via do cliente</button>${DB.pode('mensagemCliente') ? `<button class="btn wa" data-wa>${icon('message', 15)} Avisar no WhatsApp</button>` : ''}` });
+      const ligarTermo = () => {
+        const pr = $('[data-tr-print]', s.el), okb = $('[data-tr-ok]', s.el);
+        if (pr) pr.onclick = () => Print.abrir(`Termo de responsabilidade · OS #${o.num}`, Print.termoRisco(o));
+        if (okb) okb.onclick = () => { if (UI.run(() => DB.confirmarTermoPapel(o.id), 'Assinatura do termo registrada.')) { $('#tr-suc', s.el).innerHTML = termoBox(); App.refresh(); } };
+      };
+      ligarTermo();
+      if (o.termoRisco && !o.termoRisco.assinadoEm) Print.abrir(`Termo de responsabilidade · OS #${o.num}`, Print.termoRisco(o));
       $('[data-print]', s.el).onclick = () => Print.abrir(`Via do cliente · OS #${o.num}`, Print.viaOS(o));
       if ($('[data-wa]', s.el)) $('[data-wa]', s.el).onclick = () => UI.abrirWhats(DB.whatsOS('recebido', o));
       $('[data-abrir]', s.el).onclick = () => { s.close(); ficha(o.id); };
@@ -294,13 +336,24 @@ Pages.assistencia = (function () {
     const pecasOS = orc ? orc.itens.filter(i => i.tipo === 'peca') : [];
     if (pecasOS.length && ['em_reparo', 'pronto', 'entregue'].includes(o.status)) B('rma', 'Peça com defeito (RMA)', 'ghost', 'undo');
 
-    const tl = o.historico.slice().reverse().map(h => `<div class="tl-i ${h.para === 'pronto' || h.para === 'entregue' ? 'ok' : ''}"><b>${DB.OS_ST[h.para] || h.para}</b><span>${F.dataHora(h.dt)} · ${h.cliente ? 'Cliente' : e(DB.nomeUsuario(h.usuarioId))}</span>${h.obs ? `<div class="obs">${e(h.obs)}</div>` : ''}</div>`).join('');
+    const T = o.termoRisco;
+    const extrasTL = !T ? [] : [T.assinadoEm ? { dt: T.assinadoEm, tit: 'Termo de risco assinado', cls: 'ok', quem: `Cliente · ${T.forma === 'tela' ? 'na tela' : 'no papel'}`, obs: T.riscos.join('; ') } : null,
+      T.ocorrido ? { dt: T.ocorrido.em, tit: 'O risco avisado aconteceu', cls: 'red', quem: DB.nomeUsuario(T.ocorrido.usuarioId), obs: T.ocorrido.obs } : null].filter(Boolean);
+    const tl = o.historico.map(h => ({ dt: h.dt, tit: DB.OS_ST[h.para] || h.para, cls: h.para === 'pronto' || h.para === 'entregue' ? 'ok' : '', quem: h.cliente ? 'Cliente' : DB.nomeUsuario(h.usuarioId), obs: h.obs }))
+      .concat(extrasTL).sort((a, b) => b.dt.localeCompare(a.dt))
+      .map(h => `<div class="tl-i ${h.cls}"><b>${e(h.tit)}</b><span>${F.dataHora(h.dt)} · ${e(h.quem)}</span>${h.obs ? `<div class="obs">${e(h.obs)}</div>` : ''}</div>`).join('');
+    const cardTermo = !T ? '' : `<div class="card pad tr-card ${T.assinadoEm ? '' : 'pend'}"><div class="sec-t">${icon('doc', 14)} Termo de responsabilidade</div>
+        <ul class="tr-lista">${T.riscos.concat(T.obs ? [T.obs] : []).map(r => `<li>${e(r)}</li>`).join('')}</ul>
+        ${T.assinadoEm ? `<div class="tr-st ok">${icon('check', 14)} Assinado pelo cliente ${T.forma === 'tela' ? 'na tela' : 'no papel'} em ${F.dataHora(T.assinadoEm)}${T.assinadoPor ? ` · conferido por ${e(DB.nomeUsuario(T.assinadoPor))}` : ''}</div>${T.forma === 'tela' ? `<div class="tr-ass">${UI.assinaturaSVG(T.assinatura, 190)}</div>` : ''}`
+          : `<div class="tr-st pend">${icon('alert', 14)} Falta a assinatura do cliente no termo impresso.</div>`}
+        ${T.ocorrido ? `<div class="alert warn mt-s">${icon('alert', 15)}<div><b>O risco aconteceu</b> · ${F.dataHora(T.ocorrido.em)}<br>${e(T.ocorrido.obs)}</div></div>` : ''}
+        <div class="row wrap mt-s"><button class="btn sm" data-tr="print">${icon('printer', 14)} Imprimir termo</button>${!T.assinadoEm && !tec ? `<button class="btn sm ok" data-tr="ok">${icon('check', 14)} Cliente assinou</button>` : ''}${!T.ocorrido && o.status !== 'entregue' ? `<button class="btn sm ghost" data-tr="ocorreu">${icon('alert', 14)} O risco aconteceu</button>` : ''}</div></div>`;
     const ck = Object.entries(o.checklistEntrada || {});
     const custo = DB.custoPecasOS(o);
     const msgs = Object.keys(DB.MSG_NOMES).filter(k => k !== 'orcamento' || o.orcamento);
     const m = UI.modal({
       title: `OS #${o.num} · ${DB.descOS(o)}`, size: 'xwide',
-      sub: `${UI.badge(o.status)} ${o.prioridade === 'urgente' ? '<span class="tag-u">Urgente</span>' : ''} ${o.garantiaDe ? `<span class="tag-g">Garantia da OS #${(DB.os(o.garantiaDe) || {}).num}</span>` : ''} ${o.interna ? '<span class="tag-i">OS interna</span>' : ''} ${o.semReparo ? '<span class="pill">devolução sem reparo</span>' : ''} · aberta ${F.dataHora(o.dt)}`,
+      sub: `${UI.badge(o.status)} ${o.prioridade === 'urgente' ? '<span class="tag-u">Urgente</span>' : ''} ${o.garantiaDe ? `<span class="tag-g">Garantia da OS #${(DB.os(o.garantiaDe) || {}).num}</span>` : ''} ${o.interna ? '<span class="tag-i">OS interna</span>' : ''} ${o.semReparo ? '<span class="pill">devolução sem reparo</span>' : ''} ${T ? (T.assinadoEm ? '<span class="tag-r">Termo de risco assinado</span>' : '<span class="tag-u">Termo sem assinatura</span>') : ''} · aberta ${F.dataHora(o.dt)}`,
       body: `
         <div class="os-acts mb">${acoes.join('')}</div>
         <div class="grid g-main">
@@ -328,6 +381,7 @@ Pages.assistencia = (function () {
                 ${o.pecasAguardando.length ? `<div class="alert warn mt-s">${icon('package', 15)}<div>Aguardando: ${o.pecasAguardando.map(p => `${e(p.desc)} (pedido ${F.dataCurta(p.pedidoEm)}, previsão ${F.dataCurta(p.previsao)})`).join('; ')}</div></div>` : ''}`
                 : UI.empty('Orçamento ainda não feito.', 'edit')}</div>
             </div>
+            ${cardTermo}
             ${ck.length || o.fotosEntrada.length ? `<div class="card pad"><div class="sec-t">Checklist de entrada</div>
               <div class="ck-grid">${ck.map(([k, v]) => `<span class="small">${v === 'ok' ? `<span class="txt-ok">${icon('check', 12)}</span>` : v === 'defeito' ? `<span class="txt-danger">${icon('x', 12)}</span>` : '<span class="muted">–</span>'} ${e(k)}${v === 'nt' ? ' <span class="muted">(não testado)</span>' : ''}</span>`).join('')}</div>
               ${o.fotosEntrada.length ? `<div class="sec-t">Fotos de entrada</div><div class="fotos-view">${o.fotosEntrada.map(src => `<img src="${src}" alt="Foto de entrada">`).join('')}</div>` : ''}</div>` : ''}
@@ -353,6 +407,14 @@ Pages.assistencia = (function () {
     $$('[data-msg]', m.el).forEach(b => b.onclick = () => UI.abrirWhats(DB.whatsOS(b.dataset.msg, o)));
     $$('[data-ac]', m.el).forEach(b => b.onclick = () => b.dataset.ac === 'copiar' ? UI.copiar(DB.linkAcompanhar(o), 'Link do cliente copiado! Cole no WhatsApp do cliente.') : window.open(DB.linkAcompanhar(o), '_blank'));
     $$('[data-p]', m.el).forEach(b => b.onclick = () => b.dataset.p === 'via' ? Print.abrir(`Via da OS #${o.num}`, Print.viaOS(o)) : Print.abrir(`Orçamento · OS #${o.num}`, Print.orcamento(o)));
+    $$('[data-tr]', m.el).forEach(b => b.onclick = () => {
+      const a = b.dataset.tr;
+      if (a === 'print') return Print.abrir(`Termo de responsabilidade · OS #${o.num}`, Print.termoRisco(o));
+      if (a === 'ok') { if (UI.run(() => DB.confirmarTermoPapel(o.id), 'Assinatura do termo registrada.')) reabrir(); return; }
+      UI.form({ title: `O risco aconteceu · OS #${o.num}`, sub: 'Fica registrado na OS e o dono é avisado no painel. O cliente já estava ciente pelo termo.', cols: 1, submit: 'Registrar',
+        fields: [{ name: 'obs', label: 'O que aconteceu?', type: 'textarea', placeholder: 'Ex.: a tela soltou ao abrir e trincou no canto; cliente avisado por WhatsApp' }],
+        onSubmit: d => { const r = UI.run(() => DB.registrarRiscoOcorrido(o.id, d.obs), 'Registrado na OS.'); if (r) reabrir(); return r; } });
+    });
     const cl = $('[data-cli]', m.el); if (cl) cl.onclick = ev => { ev.preventDefault(); Pages.clientes.ficha(cl.dataset.cli); };
     const im = $('[data-imei]', m.el); if (im) im.onclick = ev => { ev.preventDefault(); historicoAparelho(o.aparelho.imei); };
     $$('[data-a]', m.el).forEach(b => b.onclick = async () => {

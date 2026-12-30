@@ -256,6 +256,24 @@ window.UI = (function () {
   }
 
   // ------------------------------------------------------------ grade 3×3 para desenhar o padrão de desbloqueio
+  // Assinatura com o dedo, caneta ou mouse. Guarda o traço como caminho SVG (leve e nítido na impressão).
+  function assinatura(el, { onChange } = {}) {
+    let d = '', desenhando = false, ultimo = null;
+    el.classList.add('ass');
+    el.innerHTML = `<svg viewBox="0 0 320 120" class="ass-svg" role="img" aria-label="Campo de assinatura"><line x1="20" y1="92" x2="300" y2="92" class="ass-linha"/><path class="ass-traco" d=""/></svg>
+      <div class="pat-foot"><span>Assine com o dedo (ou o mouse) acima da linha</span><button type="button" class="btn sm ghost" data-limpar>Limpar</button></div>`;
+    const svg = $('svg', el), path = $('.ass-traco', el);
+    const ponto = ev => { const r = svg.getBoundingClientRect(), p = ev.touches ? ev.touches[0] : ev; return [Math.round((p.clientX - r.left) / r.width * 320), Math.round((p.clientY - r.top) / r.height * 120)]; };
+    const ini = ev => { ev.preventDefault(); desenhando = true; ultimo = ponto(ev); d += `M${ultimo[0]} ${ultimo[1]}`; path.setAttribute('d', d); };
+    const mover = ev => { if (!desenhando) return; ev.preventDefault(); const p = ponto(ev); if (Math.hypot(p[0] - ultimo[0], p[1] - ultimo[1]) < 2) return; ultimo = p; d += `L${p[0]} ${p[1]}`; path.setAttribute('d', d); };
+    const fim = () => { if (!desenhando) return; desenhando = false; if (onChange) onChange(d.length > 40 ? d : ''); };
+    svg.addEventListener('mousedown', ini); svg.addEventListener('touchstart', ini, { passive: false });
+    window.addEventListener('mousemove', mover); svg.addEventListener('touchmove', mover, { passive: false });
+    window.addEventListener('mouseup', fim); svg.addEventListener('touchend', fim);
+    $('[data-limpar]', el).onclick = () => { d = ''; path.setAttribute('d', ''); if (onChange) onChange(''); };
+  }
+  const assinaturaSVG = (d, w = 220) => d ? `<svg viewBox="0 0 320 120" width="${w}" height="${Math.round(w * 120 / 320)}" class="ass-img"><path d="${String(d).replace(/[^MLQTmlqt0-9 .\-]/g, '')}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+
   function padrao(el, { value = '', onChange } = {}) {
     let seq = value ? value.split('-').map(Number) : [];
     let desenhando = false;
@@ -609,6 +627,6 @@ window.UI = (function () {
   }
 
   return { fecharTodos, topModal, icon, logoDatacel, avatar, $, $$, toast, run, modal, confirmar, form, campo, lerCampos, badge, SIT, FORMA_ICON, FORMA_NOME,
-    pinDono, padrao, fotos, reduzirImagem, barChart, multiBar, legenda, sparkline, donut, exportCSV, baixar, copiar, whatsLink, abrirWhats, empty, debounce,
+    pinDono, padrao, assinatura, assinaturaSVG, fotos, reduzirImagem, barChart, multiBar, legenda, sparkline, donut, exportCSV, baixar, copiar, whatsLink, abrirWhats, empty, debounce,
     clientePicker, resolverCliente, infoCliente, datalistModelos, checklist3, lerChecklist3, ligarChecklist3, delta };
 })();

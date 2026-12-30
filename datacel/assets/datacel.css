@@ -577,3 +577,46 @@ a { color: var(--primary); }
 .kpi-nota b { display: block; font-weight: 700; }
 .mini .kpi-nota { margin-top: 2px; }
 #pn-alertas { scroll-margin-top: 84px; }
+
+/* ------------------------------------------------------------- termo de responsabilidade (risco do reparo) */
+.tr-sec .check { font-weight: 600; }
+.tr-forma { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr-rec { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 6px; background: var(--ok-soft); color: var(--ok); }
+.ass { display: inline-flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.ass-svg { width: 360px; max-width: 100%; height: auto; aspect-ratio: 320 / 120; display: block; background: var(--surface-2); border: 1.5px dashed var(--border-strong); border-radius: 14px; cursor: crosshair; touch-action: none; }
+.ass-linha { stroke: var(--border-strong); stroke-width: 1.5; }
+.ass-traco { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ass-img { display: block; color: var(--ink); }
+.tag-r { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; background: var(--ok-soft); color: var(--ok); text-transform: uppercase; letter-spacing: .03em; }
+.tag-r.pend { background: var(--danger); color: #fff; }
+.tr-card.pend { border-color: var(--danger); }
+.tr-lista { margin: 4px 0 8px; padding-left: 18px; font-size: 13.5px; }
+.tr-lista li { margin: 2px 0; }
+.tr-st { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.tr-st.ok { color: var(--ok); } .tr-st.pend { color: var(--danger); }
+.tr-ass { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); display: inline-block; }
+.tr-pend, .tr-ok { margin-top: 12px; text-align: left; }
+.doc-riscos div { margin: 2px 0; }
+.doc-ass-img { margin-top: 18px; text-align: center; font-size: 11px; color: #111; }
+.doc-ass-img svg { margin: 0 auto; color: #111; }
+.doc-ass-img span { display: block; border-top: 1px solid #333; max-width: 260px; margin: 2px auto 0; padding-top: 3px; }
+
+/* ------------------------------------------------------------- meta de OS (balcão) */
+.meta-os { display: flex; flex-direction: column; gap: 8px; }
+.meta-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.meta-top small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.meta-num { font-size: 14px; color: var(--ink-2); }
+.meta-num b { font-family: "Sora", sans-serif; font-size: 22px; color: var(--ink); margin-right: 2px; }
+.meta-st { font-size: 12.5px; font-weight: 700; color: var(--primary); }
+.meta-st.ok { color: var(--ok); display: inline-flex; align-items: center; gap: 4px; }
+.meta-bar { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.meta-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .6s ease; }
+.dl-kit .meta-bar i { background: linear-gradient(90deg, #4f3ef7, #d92484); }
+/* nova OS no celular: as grades com colunas fixas viram 2 colunas (e 1 coluna no aparelho pequeno) */
+@media (max-width: 760px) { .form-grid.no-ap, .form-grid.no-banc { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 380px) { .form-grid.no-ap, .form-grid.no-banc { grid-template-columns: 1fr !important; } }
+/* janelas: a coluna da grade do fundo não pode crescer além da tela (senão o modal estoura no celular) */
+.overlay { grid-template-columns: minmax(0, 1fr); }
+.modal { max-width: 100%; min-width: 0; justify-self: center; }
+#tr-riscos { flex-wrap: wrap; overflow: visible; }
+#tr-riscos .chip { white-space: normal; text-align: left; height: auto; min-height: 34px; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; }

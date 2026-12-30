@@ -26,7 +26,7 @@ window.Seed = (function () {
     const cpf = () => String(ri(100, 999)) + String(ri(100, 999)) + String(ri(100, 999)) + String(ri(10, 99));
 
     const D = {
-      versao: 2, gerado_em: H, alterado: false,
+      versao: 3, gerado_em: H, alterado: false,
       cfg: {
         loja: { nome: 'Datacel', cnpj: '32456789000154', ie: '87.654.32-1', im: '0123456', endereco: 'Rua do Comércio, 120 · Centro · Angra dos Reis/RJ', telefone: '2433481200', whatsapp: '24998812000', instagram: '@datacel.angra', horario: 'Seg a sex, 9h às 18h · Sáb, 9h às 13h' },
         garantia: { aparelhoDias: 90, servicoDias: 90 },
@@ -39,10 +39,10 @@ window.Seed = (function () {
         msgs: {}
       },
       usuarios: [
-        { id: 'us_jef', nome: 'Jefferson', perfil: 'adm', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 0, ativo: true, fazReparo: true },
-        { id: 'us_ana', nome: 'Ana', perfil: 'atendente', pin: '0000', comissaoVendaPct: 2, comissaoServicoPct: 0, ativo: true },
-        { id: 'us_raf', nome: 'Rafael', perfil: 'tecnico', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 30, ativo: true },
-        { id: 'us_bru', nome: 'Bruno', perfil: 'tecnico', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 30, ativo: true }
+        { id: 'us_jef', nome: 'Jefferson', perfil: 'adm', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 0, comissaoOSPct: 0, metaOS: 0, ativo: true, fazReparo: true },
+        { id: 'us_ana', nome: 'Ana', perfil: 'atendente', pin: '0000', comissaoVendaPct: 2, comissaoServicoPct: 0, comissaoOSPct: 1, metaOS: 15, ativo: true },
+        { id: 'us_raf', nome: 'Rafael', perfil: 'tecnico', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 30, comissaoOSPct: 0, metaOS: 0, ativo: true },
+        { id: 'us_bru', nome: 'Bruno', perfil: 'tecnico', pin: '0000', comissaoVendaPct: 0, comissaoServicoPct: 30, comissaoOSPct: 0, metaOS: 0, ativo: true }
       ],
       clientes: [], fornecedores: [], aparelhos: [], pecas: [], acessorios: [], movEstoque: [], rma: [], os: [], avaliacoes: [],
       vendas: [], caixas: [], contasPagar: [], comissoesPagas: [], notas: [], eventos: [], seq: { os: 1001, venda: 1, avaliacao: 1 }
@@ -201,6 +201,23 @@ window.Seed = (function () {
       itens.push({ tipo: 'mao_obra', pecaId: null, desc: p ? 'Mão de obra · troca de ' + cat.toLowerCase() : { Software: 'Reinstalação do sistema e backup', Molhou: 'Limpeza química e recuperação de placa', 'Sem áudio': 'Reparo do circuito de áudio', 'Não liga': 'Reparo de placa (curto na linha de energia)' }[defeito] || 'Mão de obra', qtd: 1, valor: garantia ? 0 : MO[defeito] || 100, custo: 0 });
       return { itens, total: r2(itens.reduce((s, i) => s + i.valor * i.qtd, 0)), validadeDias: 7, enviadoEm: null, linkToken: Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6) };
     };
+    // assinatura de exemplo (traço feito à mão), sempre igual para o mesmo número
+    const assinaturaFake = k => {
+      let x = 18, d = `M${x} ${60 + (k % 7)}`;
+      for (let i = 0; i < 9; i++) { const a = 14 + ((k * (i + 3)) % 17), h = 22 + ((k * (i + 5)) % 19); d += ` q${a / 2} ${-h} ${a} ${(i % 2 ? -4 : 5)} t${a} ${(i % 3) - 1}`; x += a * 2; }
+      return d + ` m${-x * .7} 12 l${x * .55} -6`;
+    };
+    let nTermo = 0;
+    const termoDe = (o) => {
+      if (o.garantiaDe || o.interna) return null;
+      const d = o.defeitos[0], iphone = o.aparelho.marca === 'Apple';
+      const riscos = d === 'Molhou' ? ['Aparelho chegou molhado ou oxidado', 'Risco de perder os dados do aparelho']
+        : d === 'Não liga' ? ['Aparelho não liga: funções não testadas na entrada', 'Risco de perder os dados do aparelho']
+        : d === 'Bateria viciada' && iphone ? ['Tela pode trincar ou soltar ao desmontar'] : d === 'Câmera' && iphone ? ['Tampa traseira de vidro pode trincar', 'Face ID, biometria ou câmera podem parar de funcionar'] : null;
+      if (!riscos) return null;
+      const k = ++nTermo, tela = k % 4 === 0;
+      return { riscos, obs: '', forma: tela ? 'tela' : 'papel', assinatura: tela ? assinaturaFake(k) : null, em: o.dt, usuarioId: o.atendenteId, assinadoEm: somaH(o.dt, .05), assinadoPor: o.atendenteId, ocorrido: null };
+    };
     const hist = (o, dt, de, para, usuarioId, obs) => { o.historico.push({ dt, de, para, usuarioId, obs: obs || '' }); o.status = para; };
     const mkOS = ({ dt, clienteIdx, modelo, defeito, tecnico, prioridade, previsao, cor, imeiOS, garantiaDe, interna, aparelhoId, defeitoTxt, taxa }) => {
       const o = { id: id('os'), num: 0, token: F.token(), dt, clienteId: interna ? null : CL(clienteIdx),
@@ -212,6 +229,7 @@ window.Seed = (function () {
         taxaDiagnostico: taxa || 0, diagnostico: '', orcamento: null, aprovacao: null, status: 'analise', historico: [], pecasAguardando: [], garantiaDe: garantiaDe || null, garantiaAte: null,
         vendaId: null, entregueEm: null, interna: !!interna, internaAparelhoId: aparelhoId || null, semReparo: false, pecasBaixadas: false };
       o.historico.push({ dt, de: null, para: 'analise', usuarioId: o.atendenteId, obs: garantiaDe ? 'Retorno em garantia' : interna ? 'OS interna de revisão' : 'OS aberta no balcão' });
+      o.termoRisco = termoDe(o);
       D.os.push(o); return o;
     };
     const diag = { 'Tela quebrada': 'Display trincado, touch com falha. Troca do conjunto.', 'Bateria viciada': 'Saúde da bateria baixa, ciclos altos. Troca recomendada.', 'Não carrega': 'Conector de carga oxidado.', 'Câmera': 'Módulo da câmera com defeito.', 'Botão': 'Flex do botão rompido.', Software: 'Sistema corrompido. Reinstalação com backup.', Molhou: 'Oxidação na placa. Limpeza química.', 'Sem áudio': 'Falha no CI de áudio.', 'Não liga': 'Curto na linha de energia. Reparo de placa.' };
@@ -342,12 +360,15 @@ window.Seed = (function () {
       const subtotal = r2(itens.reduce((s, l) => s + l.preco * l.qtd, 0));
       const total = r2(subtotal - desconto);
       const vend = D.usuarios.find(u => u.id === vendedor);
-      const comissao = [];
-      if (vend.comissaoVendaPct) comissao.push({ usuarioId: vend.id, base: total, pct: vend.comissaoVendaPct, valor: r2(total * vend.comissaoVendaPct / 100), tipo: 'venda' });
+      const comissao = [], parte = l => subtotal ? r2(total * (l.preco * l.qtd) / subtotal) : 0;
+      const baseVenda = r2(itens.filter(l => l.tipo !== 'os').reduce((s, l) => s + parte(l), 0));
+      if (vend.comissaoVendaPct && baseVenda > 0) comissao.push({ usuarioId: vend.id, base: baseVenda, pct: vend.comissaoVendaPct, valor: r2(baseVenda * vend.comissaoVendaPct / 100), tipo: 'venda' });
       itens.filter(l => l.tipo === 'os').forEach(l => {
         const o = D.os.find(x => x.id === l.ref); const t = D.usuarios.find(u => u.id === o.tecnicoId);
         const mo = o.semReparo ? 0 : o.orcamento.itens.filter(i => i.tipo === 'mao_obra').reduce((s, i) => s + i.valor, 0);
         if (mo > 0 && t.comissaoServicoPct) comissao.push({ usuarioId: t.id, base: mo, pct: t.comissaoServicoPct, valor: r2(mo * t.comissaoServicoPct / 100), tipo: 'servico', osId: o.id });
+        const a = D.usuarios.find(u => u.id === o.atendenteId), b = parte(l);
+        if (a && a.comissaoOSPct && !o.garantiaDe && !o.semReparo && b > 0) comissao.push({ usuarioId: a.id, base: b, pct: a.comissaoOSPct, valor: r2(b * a.comissaoOSPct / 100), tipo: 'os', osId: o.id });
       });
       const cx = caixa(F.diaLocal(dt));
       const v = { id: id('vd'), num: 0, dt, clienteId: clienteId || (clienteIdx != null ? CL(clienteIdx) : null), clienteDoc: '', itens, subtotal, desconto, trocaAbatimento: troca || null, total,
@@ -472,6 +493,12 @@ window.Seed = (function () {
     D.os.sort((a, b) => a.dt.localeCompare(b.dt)).forEach((o, i) => { o.num = 1001 + i; });
     D.vendas.sort((a, b) => a.dt.localeCompare(b.dt)).forEach((v, i) => { v.num = i + 1; v.itens.forEach(l => { if (l.tipo === 'os') { const o = D.os.find(x => x.id === l.ref); l.desc = `OS #${o.num} · ${o.aparelho.marca} ${o.aparelho.modelo}${o.semReparo ? ' (taxa de diagnóstico)' : o.garantiaDe ? ' (garantia)' : ''}`; } }); });
     D.avaliacoes.sort((a, b) => a.dt.localeCompare(b.dt)).forEach((a, i) => { a.num = i + 1; });
+    // termo de risco: um caso em que o risco aconteceu (mês passado) e um termo de hoje ainda sem assinatura
+    const comTermo = D.os.filter(o => o.termoRisco);
+    const ocorreu = comTermo.find(o => o.status === 'entregue' && o.termoRisco.riscos[0].startsWith('Tela') && F.diasEntre(F.diaLocal(o.dt), H) > 20);
+    if (ocorreu) ocorreu.termoRisco.ocorrido = { em: somaH(ocorreu.dt, 20), obs: 'A tela soltou ao abrir e trincou no canto. Cliente avisado; tela trocada com 50% de desconto na peça.', usuarioId: ocorreu.tecnicoId };
+    const pendente = comTermo.filter(o => o.status === 'analise').sort((a, b) => b.dt.localeCompare(a.dt))[0];
+    if (pendente) Object.assign(pendente.termoRisco, { forma: 'papel', assinatura: null, assinadoEm: null, assinadoPor: null });
     D.movEstoque.forEach(m => { if (m.ref === 'OS') { const o = D.os.find(x => x.orcamento && x.historico.some(h => h.dt === m.dt && h.para === 'pronto') && x.orcamento.itens.some(i => i.pecaId === m.itemId)); if (o) m.ref = 'OS #' + o.num; } if (m.ref === 'Venda') { const v = D.vendas.find(x => x.dt === m.dt); if (v) m.ref = 'Venda #' + v.num; } });
     D.seq = { os: 1001 + D.os.length, venda: D.vendas.length + 1, avaliacao: D.avaliacoes.length + 1 };
     // aparelhos: referência da avaliação no histórico

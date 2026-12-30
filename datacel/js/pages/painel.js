@@ -10,6 +10,15 @@ Pages.painel = (function () {
   const PR = { hoje: 'Hoje', '7d': '7 dias', mes: 'Mês', mes_ant: 'Mês anterior', custom: 'Personalizado' };
   const PERFIL_CURTO = { adm: 'Dono', atendente: 'Atendente', tecnico: 'Técnico' };
   const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  // meta mensal de OS (conta as OS abertas no balcão no mês da data final do período)
+  function metaDoMes(uid, ate) {
+    const u = DB.usuario(uid); if (!u || !u.metaOS) return null;
+    const dm = DB.desempenhoFuncionario(uid, ate.slice(0, 8) + '01', ate);
+    const H = DB.hoje(), fim = F.addDias(F.addMeses(ate.slice(0, 8) + '01', 1), -1);
+    return { feitas: dm.osMeta, meta: u.metaOS, falta: Math.max(0, u.metaOS - dm.osMeta), pct: Math.min(100, dm.osMeta / u.metaOS * 100), mesAtual: ate.slice(0, 7) === H.slice(0, 7), diasRestantes: Math.max(0, F.diasEntre(H, fim)), dm };
+  }
+  const barraMeta = (mt, quem) => `<div class="meta-os"><div class="meta-top"><div><small>${quem}</small><div class="meta-num"><b>${mt.feitas}</b> de ${mt.meta} OS</div></div><span class="meta-st ${mt.falta ? '' : 'ok'}">${mt.falta ? `faltam ${mt.falta}${mt.mesAtual ? ` · ${pl(mt.diasRestantes, 'dia', 'dias')} no mês` : ''}` : `${icon('check', 13)} meta batida`}</span></div>
+      <div class="meta-bar"><i style="width:${mt.pct.toFixed(1)}%"></i></div></div>`;
 
   function saudacao() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 
@@ -160,8 +169,8 @@ Pages.painel = (function () {
   function tabelaEquipe(eq, sel, completa) {
     const ruimPrazo = x => x.bancada.pctPrazo != null && x.bancada.pctPrazo < 80;
     return `<div class="table-wrap"><table class="t eq-t"><thead><tr><th>Funcionário</th><th class="r">Vendas</th>${completa ? '<th class="r hide-sm">Ticket médio</th>' : ''}<th class="r">OS concl.</th><th class="r">No prazo</th>${completa ? '<th class="r hide-sm">Retornos</th>' : ''}<th class="r">Comissão</th></tr></thead><tbody>
-      ${eq.map(x => { const V = x.vendas, B = Object.assign({}, x.bancada); B.faz = B.faz && (x.u.perfil === 'tecnico' || B.concluidas > 0 || B.fila.length > 0); const fila = B.faz ? B.fila.length : 0;
-        return `<tr class="click${x.u.id === sel ? ' sel' : ''}" data-fn="${x.u.id}" tabindex="0" title="Ver o desempenho de ${e(x.u.nome)}"><td><div class="eq-nome">${UI.avatar(x.u.nome, 'sm p-' + x.u.perfil)}<div><b>${e(x.u.nome)}</b><div class="sub">${[PERFIL_CURTO[x.u.perfil], V.n ? pl(V.n, 'venda', 'vendas') : '', fila ? fila + ' na fila' : '', !completa && B.retornos ? `<span class="${B.retornos > 1 ? 'txt-danger strong' : ''}">${pl(B.retornos, 'retorno', 'retornos')}</span>` : ''].filter(Boolean).join(' · ')}</div></div></div></td>
+      ${eq.map(x => { const V = x.vendas, B = Object.assign({}, x.bancada), mt = metaDoMes(x.u.id, periodoAtual().ate); B.faz = B.faz && (x.u.perfil === 'tecnico' || B.concluidas > 0 || B.fila.length > 0); const fila = B.faz ? B.fila.length : 0;
+        return `<tr class="click${x.u.id === sel ? ' sel' : ''}" data-fn="${x.u.id}" tabindex="0" title="Ver o desempenho de ${e(x.u.nome)}"><td><div class="eq-nome">${UI.avatar(x.u.nome, 'sm p-' + x.u.perfil)}<div><b>${e(x.u.nome)}</b><div class="sub">${[PERFIL_CURTO[x.u.perfil], V.n ? pl(V.n, 'venda', 'vendas') : '', fila ? fila + ' na fila' : '', mt ? `<span class="${mt.falta ? '' : 'txt-ok strong'}">${mt.feitas}/${mt.meta} OS na meta</span>` : '', !completa && B.retornos ? `<span class="${B.retornos > 1 ? 'txt-danger strong' : ''}">${pl(B.retornos, 'retorno', 'retornos')}</span>` : ''].filter(Boolean).join(' · ')}</div></div></div></td>
           <td class="r">${V.n ? F.moeda(V.fat) : '—'}</td>${completa ? `<td class="r hide-sm">${V.n ? F.moeda(V.ticket) : '—'}</td>` : ''}<td class="r">${B.faz ? B.concluidas : '—'}</td>
           <td class="r ${ruimPrazo(x) ? 'txt-danger' : ''}">${B.pctPrazo == null ? '—' : F.pct(B.pctPrazo)}</td>${completa ? `<td class="r hide-sm ${B.retornos > 1 ? 'txt-danger strong' : ''}">${B.faz ? B.retornos : '—'}</td>` : ''}<td class="r">${x.comissao ? F.moeda(x.comissao) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div>`;
@@ -173,6 +182,8 @@ Pages.painel = (function () {
     const V = d.vendas, B = d.bancada, AV = a.vendas, AB = a.bancada;
     const rot = rotuloDe(P), eq = DB.equipe(P.de, P.ate);
     const vende = fn.perfil !== 'tecnico' || V.n > 0, conserta = B.faz && (fn.perfil === 'tecnico' || B.concluidas > 0 || B.fila.length > 0);
+    const notaOS = d.pctOS ? `<div class="kpi-nota">OS contam na entrega${d.comissaoOSAReceber ? `<b class="txt-ok">+ ${F.moeda(d.comissaoOSAReceber)} a receber ${d.nOSAReceber === 1 ? 'da OS pronta' : 'das OS prontas'}</b>` : ''}</div>` : '';
+    const mt = metaDoMes(fn.id, P.ate);
     const notaServ = d.pctServico ? `<div class="kpi-nota">conta na entrega da OS${d.comissaoAReceber ? `<b class="txt-ok">+ ${F.moeda(d.comissaoAReceber)} a receber quando ${d.nAReceber === 1 ? 'entregue' : 'entregues'}</b>` : ''}</div>` : '';
     const kpi = (ic, tone, rot, val, foot) => `<div class="card kpi"><div class="kpi-top"><span class="kpi-icon ${tone}">${icon(ic, 16)}</span>${rot}</div><div class="kpi-value">${val}</div><div class="kpi-foot">${foot}</div></div>`;
     const K = {
@@ -184,7 +195,7 @@ Pages.painel = (function () {
       prazo: kpi('clock', 'tone-violet', 'Prontas no prazo', B.pctPrazo == null ? '—' : F.pct(B.pctPrazo), `${UI.delta(B.pctPrazo, AB.pctPrazo, { pontos: true })}`),
       ret: kpi('shield', B.retornos > 1 ? 'tone-red' : 'tone-green', 'Retorno em garantia', B.retornos, `<span class="${B.retornos > 1 ? 'txt-danger' : 'muted'}">${B.taxaRetorno == null ? 'sem OS concluídas' : F.pct(B.taxaRetorno) + ' das OS concluídas'}</span>`),
       acess: kpi('tag', 'tone-violet', 'Levaram acessório', V.pctAcessorio == null ? '—' : F.pct(V.pctAcessorio), `${UI.delta(V.pctAcessorio, AV.pctAcessorio, { pontos: true })} <span class="muted">das vendas</span>`),
-      com: kpi('banknote', 'tone-green', 'Comissão', F.moeda(d.comissao), `${UI.delta(d.comissao, a.comissao)} <span class="muted">${d.baseServico ? 'sobre ' + F.moeda(d.baseServico) + ' de mão de obra' : d.baseVendas ? 'sobre ' + F.moeda(d.baseVendas) + ' em vendas' : d.pctServico ? '' : 'sem comissão'}</span>${notaServ}`)
+      com: kpi('banknote', 'tone-green', 'Comissão', F.moeda(d.comissao), `${UI.delta(d.comissao, a.comissao)} <span class="muted">${d.baseServico ? 'sobre ' + F.moeda(d.baseServico) + ' de mão de obra' : [d.baseVendas ? F.moeda(d.comissaoVendas) + ' de vendas' : '', d.baseOS ? F.moeda(d.comissaoOS) + ' de OS' : ''].filter(Boolean).join(' + ') || (d.pctServico || d.pctOS ? '' : 'sem comissão')}</span>${notaServ}${notaOS}`)
     };
     const ordem = fn.perfil === 'tecnico' ? (V.n ? ['concl', 'prazo', 'ret', 'vendas'] : ['concl', 'prazo', 'ret', 'com'])
       : fn.perfil === 'atendente' ? ['vendas', 'ticket', 'desc', 'com'] : conserta ? ['vendas', 'lucro', 'concl', 'prazo'] : ['vendas', 'ticket', 'lucro', 'acess'];
@@ -203,6 +214,7 @@ Pages.painel = (function () {
       { rot: 'Posição na equipe', val: `${posicao}º`, nota: `de ${comp.length} em ${porVenda ? 'vendas' : 'OS concluídas'}`, tom: posicao === 1 ? 'up' : 'o' },
       { rot: 'Participação na loja', val: part == null ? '—' : F.pct(part), nota: porVenda ? 'das vendas da equipe' : 'das OS concluídas', tom: 'o' },
       conserta ? { rot: 'Na fila agora', val: B.fila.length, nota: urgFila ? pl(urgFila, 'urgente ou vencendo', 'urgentes ou vencendo') : 'nada urgente', tom: urgFila ? 'down' : 'up' }
+        : mt ? { rot: 'Meta de OS do mês', val: `${mt.feitas}/${mt.meta}`, nota: mt.falta ? `faltam ${mt.falta}` : 'meta batida', tom: mt.falta ? 'o' : 'up' }
         : { rot: 'OS abertas no balcão', val: d.balcao.osAbertas, nota: rot, tom: 'o' }
     ];
     const mini = (rot, val, extra = '', cls = '', nota = '') => `<div class="mini"><small>${rot}</small><b class="${cls}">${val}</b>${extra ? `<span class="xs muted"> · ${extra}</span>` : ''}${nota}</div>`;
@@ -219,8 +231,10 @@ Pages.painel = (function () {
             ${mini('Margem das vendas', V.margem == null ? '—' : F.pct(V.margem), '', V.margem != null && V.margem < 20 ? 'txt-danger' : 'txt-ok')}
             ${mini('Vendas com desconto', V.nComDesconto, F.moeda(V.descontos))}
             ${fn.perfil === 'adm' ? mini('Lucro das vendas', F.moeda(V.lucro), '', V.lucro < 0 ? 'txt-danger' : '') : mini('Desconto com PIN do dono', V.nAutorizadas)}
-            ${fn.perfil !== 'tecnico' ? mini('OS abertas no balcão', d.balcao.osAbertas) : ''}
+            ${fn.perfil !== 'tecnico' ? mini('OS abertas no balcão', d.balcao.osAbertas, mt && P.de.slice(0, 7) === P.ate.slice(0, 7) && P.de.endsWith('-01') && d.osMeta !== d.balcao.osAbertas ? `${d.osMeta} contam na meta (sem interna e garantia)` : '') : ''}
             ${mini('Comissão sobre vendas', F.moeda(d.comissaoVendas), d.baseVendas ? 'base ' + F.moeda(d.baseVendas) : '')}
+            ${d.pctOS ? mini('Comissão sobre OS', F.moeda(d.comissaoOS), `${d.pctOS}% · base ${F.moeda(d.baseOS)}`, '', d.comissaoOSAReceber ? `<div class="xs txt-ok strong" style="margin-top:4px">+ ${F.moeda(d.comissaoOSAReceber)} a receber quando ${d.nOSAReceber === 1 ? 'a OS pronta for entregue' : `as ${d.nOSAReceber} OS prontas forem entregues`}</div>` : '') : ''}
+            ${mt ? `<div style="grid-column:1/-1">${barraMeta(mt, `Meta de OS · ${F.mesAno(P.ate.slice(0, 7))}`)}</div>` : ''}
           </div></div>
       </div>` : '';
 
@@ -270,6 +284,8 @@ Pages.painel = (function () {
     const falta = DB.abaixoMinimo().filter(x => x.itemTipo === 'acessorio');
     const minhas = DB.vendasOk(H, H).filter(v => v.vendedorId === U.id);
     const com = (DB.comissoes(H.slice(0, 8) + '01', H)[U.id] || { valor: 0 }).valor;
+    const mt = metaDoMes(U.id, H);
+    const dMes = DB.desempenhoFuncionario(U.id, H.slice(0, 8) + '01', H);
     const md = H.slice(5);
     const aniv = DB.S.clientes.filter(c => c.nascimento && c.nascimento.slice(5) === md);
     const cx = DB.caixaAberto();
@@ -279,8 +295,9 @@ Pages.painel = (function () {
         <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-green">${icon('check', 16)}</span>Prontos p/ retirada</div><div class="kpi-value">${prontos.length}</div><div class="kpi-foot">avise os clientes</div></div>
         <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-blue">${icon('message', 16)}</span>Orçamentos aguardando</div><div class="kpi-value">${aguard.length}</div><div class="kpi-foot">reenvie se demorar</div></div>
         <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-cyan">${icon('receipt', 16)}</span>Minhas vendas hoje</div><div class="kpi-value">${minhas.length}</div><div class="kpi-foot">${F.moeda(minhas.reduce((s, v) => s + v.total, 0))} vendidos</div></div>
-        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('percent', 16)}</span>Minha comissão no mês</div><div class="kpi-value">${F.moeda(com)}</div><div class="kpi-foot">${U.comissaoVendaPct}% sobre as suas vendas</div></div>
+        <div class="card kpi"><div class="kpi-top"><span class="kpi-icon tone-violet">${icon('percent', 16)}</span>Minha comissão no mês</div><div class="kpi-value">${F.moeda(com)}</div><div class="kpi-foot">${[U.comissaoVendaPct ? `${U.comissaoVendaPct}% nas vendas` : '', U.comissaoOSPct ? `${U.comissaoOSPct}% nas OS que você abre` : ''].filter(Boolean).join(' · ') || 'sem comissão'}</div></div>
       </div>
+      ${mt ? `<div class="card pad mt meta-card">${barraMeta(mt, `Minha meta de OS · ${F.mesAno(H.slice(0, 7))}`)}<div class="xs muted mt-s">Comissão de OS no mês: <b>${F.moeda(dMes.comissaoOS)}</b>${dMes.comissaoOSAReceber ? ` · <span class="txt-ok strong">+ ${F.moeda(dMes.comissaoOSAReceber)} a receber</span> quando ${dMes.nOSAReceber === 1 ? 'a OS pronta for entregue' : `as ${dMes.nOSAReceber} OS prontas forem entregues`}` : ''}. Conta quando a OS é entregue e paga.</div></div>` : ''}
       <div class="pn-row r2">
         <div class="card"><div class="card-h"><h3>Prontos para retirada</h3><span class="sub">mais antigos primeiro</span></div>
           <div class="list mt-s">${prontos.map(o => { const d = F.diasEntre(F.diaLocal(DB.ultimaEntrada(o, 'pronto') || o.dt), H); return `<div class="li click" data-os="${o.id}"><span class="li-ico ${d > DB.S.cfg.alertas.prontoDias ? 'tone-red' : 'tone-green'}">${icon('phone2', 15)}</span><div class="li-main"><b>#${o.num} · ${e(DB.nomeCliente(o.clienteId))}</b><span>${e(DB.descOS(o))} · pronto há ${pl(d, 'dia', 'dias')}${o.semReparo ? ' · devolução' : ''} · ${F.moeda(DB.valorOS(o))}</span></div><button class="btn sm wa" data-wa="${o.id}">${icon('message', 13)}<span class="hide-sm"> Avisar</span></button></div>`; }).join('') || UI.empty('Nenhum aparelho esperando retirada.', 'check')}</div></div>

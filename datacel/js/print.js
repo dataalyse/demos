@@ -46,10 +46,26 @@ window.Print = (function () {
       ${ck.length ? `<div class="doc-sec">Checklist de entrada</div><div class="doc-ck">${ck.map(([k, v]) => `<span>${e(k)}: <b>${CK_TXT[v] || v}</b></span>`).join('')}</div>` : ''}
       <div class="doc-sec">Acessórios deixados</div><div>${o.acessoriosDeixados.length ? e(o.acessoriosDeixados.join(', ')) : 'Nenhum'}</div>
       ${o.taxaDiagnostico ? `<div class="doc-sec">Taxa de diagnóstico</div><div>${F.moeda(o.taxaDiagnostico)} (cobrada se o orçamento for recusado)</div>` : ''}
+      ${o.termoRisco ? `<div class="doc-sec">Termo de responsabilidade (riscos avisados)</div><div>${e(o.termoRisco.riscos.concat(o.termoRisco.obs ? [o.termoRisco.obs] : []).join('; '))}.<br>${o.termoRisco.assinadoEm ? `Assinado pelo cliente em ${F.dataHora(o.termoRisco.assinadoEm)}${o.termoRisco.forma === 'tela' ? ' (na tela)' : ' (no papel)'}.` : '<b>Assinatura do cliente no termo impresso.</b>'}</div>` : ''}
       ${DB.osAcompanhavel(o) ? qrAcompanhar(o) : ''}
       <hr>
       <div class="small-p">Termos: o orçamento tem validade de 7 dias. Aparelhos não retirados em 90 dias após o aviso de pronto poderão ser vendidos para cobrir custos (art. 1.275 do Código Civil). A loja não se responsabiliza por dados não salvos nem por chip e cartão não declarados. Serviço com garantia de ${DB.S.cfg.garantia.servicoDias} dias, que não cobre queda, contato com líquido, mau uso ou violação do selo.</div>
       ${assinatura(c.nome || 'Cliente')}
+    </div>`;
+  }
+  // Termo de responsabilidade: impresso e assinado pelo cliente na abertura da OS (fica com a loja)
+  function termoRisco(o) {
+    const c = DB.cliente(o.clienteId) || {}, t = o.termoRisco || { riscos: [], obs: '' }, L = DB.S.cfg.loja;
+    const cidade = (String(L.endereco).split('·').pop() || '').trim();
+    return `<div class="doc">${cabecalho()}
+      <h4 class="doc-t">Termo de responsabilidade · OS nº ${o.num}</h4>
+      <div class="kv2"><span>Cliente</span><b>${e(c.nome || '—')}</b>${c.cpfCnpj ? `<span>CPF</span><b>${F.doc(c.cpfCnpj)}</b>` : ''}<span>Telefone</span><b>${F.fone(c.telefone)}</b>
+        <span>Aparelho</span><b>${e(DB.descOS(o))} ${e(o.aparelho.cor)}</b><span>IMEI</span><b>${F.imei(o.aparelho.imei)}</b><span>Defeito</span><b>${e([o.defeitos.join(', '), o.defeitoRelatado].filter(Boolean).join(' · '))}</b></div>
+      <div class="doc-sec">Riscos deste reparo</div>
+      <div class="doc-riscos">${t.riscos.map(r => `<div>☑ ${e(r)}</div>`).join('')}${t.obs ? `<div>☑ ${e(t.obs)}</div>` : ''}</div>
+      <div class="small-p" style="margin-top:8px">Declaro que fui informado(a) dos riscos acima, que podem acontecer durante a desmontagem, o teste ou o reparo do aparelho, mesmo com todo o cuidado do técnico, e que eles já existem por causa do estado em que o aparelho chegou à loja. Autorizo o serviço assim mesmo. Se algum desses riscos acontecer, a loja vai me avisar antes de qualquer custo extra, e eu não vou responsabilizá-la por ele.</div>
+      <div class="small-p">${e(cidade)}, ${F.dataLonga(F.diaLocal(o.dt))}${t.assinadoEm ? ` · assinado às ${F.dataHora(t.assinadoEm).split(' ').pop()}` : ''}.</div>
+      ${t.forma === 'tela' && t.assinatura ? `<div class="doc-ass-img">${UI.assinaturaSVG(t.assinatura, 200)}<span>${e(c.nome || 'Cliente')} · assinado na tela em ${F.dataHora(t.assinadoEm)}</span></div>` : assinatura(c.nome || 'Cliente')}
     </div>`;
   }
   function orcamento(o) {
@@ -176,5 +192,5 @@ window.Print = (function () {
     return m;
   }
 
-  return { cabecalho, padraoSVG, qrAcompanhar, viaOS, orcamento, comprovante, termoGarantia, termoAvaliacao, fechamentoCaixa, listaCotacao, imprimir, abrir };
+  return { cabecalho, padraoSVG, qrAcompanhar, viaOS, termoRisco, orcamento, comprovante, termoGarantia, termoAvaliacao, fechamentoCaixa, listaCotacao, imprimir, abrir };
 })();

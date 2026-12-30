@@ -3,7 +3,7 @@
 window.DB = (function () {
   const KEY = 'datacel-demo-v1';
   const KEY_SESSAO = 'datacel-sessao';
-  const VERSAO = 2; // 2: dados de exemplo com os 3 meses anteriores completos
+  const VERSAO = 3; // 2: 3 meses anteriores completos · 3: termo de risco e comissão/meta de OS para quem abre no balcão
 
   class ErroNegocio extends Error {}
   const erro = m => { throw new ErroNegocio(m); };
@@ -133,6 +133,8 @@ window.DB = (function () {
     em_reparo: 'Em reparo', pronto: 'Pronto p/ retirada', entregue: 'Entregue'
   };
   const OS_ABERTAS = ['analise', 'orcamento', 'aprovado', 'aguardando_peca', 'em_reparo', 'pronto'];
+  // Termo de responsabilidade: riscos que o cliente assina na abertura da OS
+  const RISCOS = ['Tela pode trincar ou soltar ao desmontar', 'Tampa traseira de vidro pode trincar', 'Aparelho chegou molhado ou oxidado', 'Aparelho não liga: funções não testadas na entrada', 'Face ID, biometria ou câmera podem parar de funcionar', 'Risco de perder os dados do aparelho'];
   const DEFEITOS = ['Tela quebrada', 'Não carrega', 'Bateria viciada', 'Não liga', 'Molhou', 'Sem áudio', 'Câmera', 'Botão', 'Software'];
   const CHECK_ENTRADA = ['Liga', 'Tela', 'Touch', 'Câmera frontal', 'Câmera traseira', 'Alto-falante', 'Microfone', 'Carregamento', 'Wi-Fi', 'Bluetooth', 'Biometria/Face ID', 'Botões', 'Sinais de umidade', 'Tampa traseira'];
   const ACESS_DEIXADOS = ['Chip', 'Cartão de memória', 'Capinha', 'Carregador', 'Caixa', 'Outro'];
@@ -192,12 +194,36 @@ window.DB = (function () {
       interna: !!d.interna, internaAparelhoId: d.interna ? d.aparelhoId : null, semReparo: false, pecasBaixadas: false
     };
     if (garantiaAte) o.garantiaAte = garantiaAte;
+    o.termoRisco = null;
+    if (d.termoRisco) {
+      const t = d.termoRisco, riscos = (t.riscos || []).filter(Boolean);
+      if (!riscos.length && !String(t.obs || '').trim()) erro('Marque qual é o risco do reparo no termo de responsabilidade.');
+      const tela = t.forma === 'tela';
+      if (tela && !t.assinatura) erro('Peça para o cliente assinar o termo na tela.');
+      o.termoRisco = { riscos, obs: String(t.obs || '').trim(), forma: tela ? 'tela' : 'papel', assinatura: tela ? t.assinatura : null,
+        em: o.dt, usuarioId: U ? U.id : null, assinadoEm: tela ? o.dt : null, assinadoPor: tela ? (U ? U.id : null) : null, ocorrido: null };
+    }
     o.historico.push({ dt: o.dt, de: null, para: 'analise', usuarioId: U ? U.id : null, obs: d.garantiaDe ? `Retorno em garantia da OS #${os(d.garantiaDe).num}` : d.interna ? 'OS interna de revisão' : 'OS aberta no balcão' });
     S.os.push(o);
     if (d.interna) {
       const a = aparelho(d.aparelhoId);
       if (a) a.historico.push({ dt: o.dt, txt: `OS interna #${o.num} aberta: ${o.defeitoRelatado || o.defeitos.join(', ')}` });
     }
+    mudou(); return o;
+  }
+  // termo impresso: o atendente confirma que o cliente assinou o papel
+  function confirmarTermoPapel(id) {
+    const o = os(id); if (!o || !o.termoRisco) erro('Essa OS não tem termo de responsabilidade.');
+    if (o.termoRisco.assinadoEm) return o;
+    Object.assign(o.termoRisco, { assinadoEm: agoraISO(), assinadoPor: U ? U.id : null });
+    mudou(); return o;
+  }
+  // o risco avisado aconteceu (ex.: a tela trincou ao desmontar): fica registrado e o dono é avisado
+  function registrarRiscoOcorrido(id, obs) {
+    const o = os(id); if (!o || !o.termoRisco) erro('Essa OS não tem termo de responsabilidade.');
+    if (!String(obs || '').trim()) erro('Conte o que aconteceu.');
+    o.termoRisco.ocorrido = { em: agoraISO(), obs: String(obs).trim(), usuarioId: U ? U.id : null };
+    evento('risco', `OS #${o.num}: ${String(obs).trim()} (risco avisado no termo${o.termoRisco.assinadoEm ? ' assinado' : ''})`, o.id);
     mudou(); return o;
   }
   function editarOS(id, d) {
@@ -641,12 +667,7 @@ window.DB = (function () {
     if (temAparelho && !clienteId) erro('Informe o cliente: a venda de aparelho precisa dele para a garantia.');
     const vendedorId = pode('custo') && d.vendedorId ? d.vendedorId : U.id;
     const vend = usuario(vendedorId);
-    const comissao = [];
-    if (vend && vend.comissaoVendaPct > 0) comissao.push({ usuarioId: vend.id, base: total, pct: vend.comissaoVendaPct, valor: r2(total * vend.comissaoVendaPct / 100), tipo: 'venda' });
-    linhas.filter(l => l.tipo === 'os').forEach(l => {
-      const o = os(l.ref), t = usuario(o.tecnicoId), mo = maoDeObraOS(o);
-      if (t && t.comissaoServicoPct > 0 && mo > 0) comissao.push({ usuarioId: t.id, base: r2(mo), pct: t.comissaoServicoPct, valor: r2(mo * t.comissaoServicoPct / 100), tipo: 'servico', osId: o.id });
-    });
+    const comissao = regrasComissao(linhas, subtotal, total, vend);
     const v = {
       id: uid('vd'), num: S.seq.venda++, dt: agoraISO(), clienteId, clienteDoc: String(d.clienteDoc || (cliente(clienteId) || {}).cpfCnpj || '').replace(/\D/g, ''),
       itens: linhas, subtotal, desconto, trocaAbatimento: troca, total, pagamentos: pags, troco, vendedorId, comissao,
@@ -850,11 +871,27 @@ window.DB = (function () {
   }
   function excluirConta(id) { exigir('financeiro'); S.contasPagar = S.contasPagar.filter(c => c.id !== id); mudou(); }
   function situacaoConta(c) { if (c.pagoEm) return 'paga'; if (c.vencimento < hoje()) return 'vencida'; if (c.vencimento === hoje()) return 'vence_hoje'; return 'a_vencer'; }
+  // Regras de comissão de uma venda:
+  // - venda: % do vendedor sobre aparelhos, acessórios e peças (a OS tem regra própria)
+  // - serviço: % do técnico sobre a mão de obra da OS
+  // - OS: % de quem abriu a OS no balcão sobre o valor da OS (não vale para garantia nem devolução sem reparo)
+  function regrasComissao(linhas, subtotal, total, vend) {
+    const out = [], parte = l => subtotal ? r2(total * (l.preco * l.qtd) / subtotal) : 0;
+    const baseVenda = r2(linhas.filter(l => l.tipo !== 'os').reduce((s, l) => s + parte(l), 0));
+    if (vend && vend.comissaoVendaPct > 0 && baseVenda > 0) out.push({ usuarioId: vend.id, base: baseVenda, pct: vend.comissaoVendaPct, valor: r2(baseVenda * vend.comissaoVendaPct / 100), tipo: 'venda' });
+    linhas.filter(l => l.tipo === 'os').forEach(l => {
+      const o = os(l.ref), t = usuario(o.tecnicoId), mo = maoDeObraOS(o);
+      if (t && t.comissaoServicoPct > 0 && mo > 0) out.push({ usuarioId: t.id, base: r2(mo), pct: t.comissaoServicoPct, valor: r2(mo * t.comissaoServicoPct / 100), tipo: 'servico', osId: o.id });
+      const a = usuario(o.atendenteId), b = parte(l);
+      if (a && a.comissaoOSPct > 0 && !o.garantiaDe && !o.semReparo && b > 0) out.push({ usuarioId: a.id, base: b, pct: a.comissaoOSPct, valor: r2(b * a.comissaoOSPct / 100), tipo: 'os', osId: o.id });
+    });
+    return out;
+  }
   function comissoes(de, ate) {
     const out = {};
     vendasOk(de, ate).forEach(v => v.comissao.forEach(c => {
-      const o = out[c.usuarioId] || (out[c.usuarioId] = { usuario: usuario(c.usuarioId), baseVendas: 0, baseServico: 0, valor: 0, itens: [] });
-      if (c.tipo === 'servico') o.baseServico += c.base; else o.baseVendas += c.base;
+      const o = out[c.usuarioId] || (out[c.usuarioId] = { usuario: usuario(c.usuarioId), baseVendas: 0, baseServico: 0, baseOS: 0, valor: 0, itens: [] });
+      if (c.tipo === 'servico') o.baseServico += c.base; else if (c.tipo === 'os') o.baseOS += c.base; else o.baseVendas += c.base;
       o.valor = r2(o.valor + c.valor); o.itens.push({ venda: v, c });
     }));
     return out;
@@ -973,8 +1010,14 @@ window.DB = (function () {
     // comissão de serviço só entra quando a OS é entregue e paga: prevê o que vem das OS prontas dele
     const pctServico = (u && u.comissaoServicoPct) || 0;
     const prontasAReceber = minhas.filter(o => o.status === 'pronto' && !o.semReparo && !o.garantiaDe && maoDeObraOS(o) > 0);
+    // comissão e meta de OS de quem abre no balcão
+    const pctOS = (u && u.comissaoOSPct) || 0, metaOS = (u && u.metaOS) || 0;
+    const abertasBalcao = S.os.filter(o => o.atendenteId === uid && !o.interna && !o.garantiaDe && noPeriodo(o.dt));
+    const osAReceber = S.os.filter(o => o.atendenteId === uid && o.status === 'pronto' && !o.interna && !o.garantiaDe && !o.semReparo && valorOS(o) > 0);
     return {
       u, pctServico, nAReceber: prontasAReceber.length,
+      pctOS, metaOS, osMeta: abertasBalcao.length, nOSAReceber: pctOS ? osAReceber.length : 0,
+      comissaoOSAReceber: r2(osAReceber.reduce((s, o) => s + valorOS(o) * pctOS / 100, 0)),
       comissaoAReceber: r2(prontasAReceber.reduce((s, o) => s + maoDeObraOS(o) * pctServico / 100, 0)),
       vendas: { n: vs.length, fat: r2(fat), ticket: vs.length ? r2(fat / vs.length) : 0, lucro, margem: fat ? lucro / fat * 100 : null, area,
         descontos: r2(descontos), pctDesconto: fat + descontos ? descontos / (fat + descontos) * 100 : 0, nComDesconto: vs.filter(v => v.desconto > 0).length,
@@ -986,8 +1029,9 @@ window.DB = (function () {
         maoDeObra: r2(concl.reduce((s, o) => s + maoDeObraOS(o), 0)), aprovacao: resp.length ? nAprov / resp.length * 100 : null, nRespostas: resp.length,
         fila: minhas.filter(o => OS_ABERTAS.includes(o.status) && o.status !== 'pronto'), lista: concl.slice().sort((a, b) => ultimaEntrada(b, 'pronto').localeCompare(ultimaEntrada(a, 'pronto'))),
         faz: u && (u.perfil === 'tecnico' || u.fazReparo || minhas.length > 0) },
-      comissao: com ? com.valor : 0, baseVendas: com ? r2(com.baseVendas) : 0, baseServico: com ? r2(com.baseServico) : 0,
-      comissaoVendas: com ? r2(com.itens.filter(x => x.c.tipo !== 'servico').reduce((s, x) => s + x.c.valor, 0)) : 0,
+      comissao: com ? com.valor : 0, baseVendas: com ? r2(com.baseVendas) : 0, baseServico: com ? r2(com.baseServico) : 0, baseOS: com ? r2(com.baseOS) : 0,
+      comissaoVendas: com ? r2(com.itens.filter(x => x.c.tipo === 'venda').reduce((s, x) => s + x.c.valor, 0)) : 0,
+      comissaoOS: com ? r2(com.itens.filter(x => x.c.tipo === 'os').reduce((s, x) => s + x.c.valor, 0)) : 0,
       comissaoServico: com ? r2(com.itens.filter(x => x.c.tipo === 'servico').reduce((s, x) => s + x.c.valor, 0)) : 0
     };
   }
@@ -1042,7 +1086,9 @@ window.DB = (function () {
   // ------------------------------------------------------------ alertas automáticos (feed do painel)
   function alertas() {
     const H = hoje(), out = [], cfg = S.cfg.alertas;
-    S.eventos.filter(e => F.diasEntre(F.diaLocal(e.dt), H) <= 2).slice(0, 3).forEach(e => out.push({ txt: e.txt, tone: e.tipo === 'recusa' ? 'red' : 'green', ico: e.tipo === 'recusa' ? 'x' : 'check', go: ['assistencia', { os: e.osId }], novo: !e.lido }));
+    S.eventos.filter(e => F.diasEntre(F.diaLocal(e.dt), H) <= 2).slice(0, 3).forEach(e => out.push({ txt: e.txt, tone: e.tipo === 'recusa' ? 'red' : e.tipo === 'risco' ? 'warn' : 'green', ico: e.tipo === 'recusa' ? 'x' : e.tipo === 'risco' ? 'alert' : 'check', go: ['assistencia', { os: e.osId }], novo: !e.lido }));
+    const semAssinatura = S.os.filter(o => o.termoRisco && !o.termoRisco.assinadoEm && o.status !== 'entregue');
+    if (semAssinatura.length) out.push({ txt: semAssinatura.length === 1 ? `OS #${semAssinatura[0].num} tem termo de risco sem assinatura do cliente.` : `${semAssinatura.length} OS têm termo de risco sem assinatura do cliente.`, tone: 'red', ico: 'doc', go: ['assistencia', semAssinatura.length === 1 ? { os: semAssinatura[0].id } : {}] });
     const analise = S.os.filter(o => o.status === 'analise' && F.horasDesde(o.dt) > cfg.analiseHoras);
     if (analise.length) out.push({ txt: `${analise.length} OS aguardando análise há mais de ${cfg.analiseHoras}h.`, tone: 'red', ico: 'clock', go: ['assistencia', { st: 'analise' }] });
     const prontosVelhos = S.os.filter(o => o.status === 'pronto' && !o.interna && F.diasEntre(F.diaLocal(ultimaEntrada(o, 'pronto') || o.dt), H) > cfg.prontoDias);
@@ -1083,7 +1129,7 @@ window.DB = (function () {
     if (!String(d.nome || '').trim()) erro('Informe o nome.');
     if (!/^\d{4}$/.test(String(d.pin || ''))) erro('O PIN precisa ter 4 dígitos.');
     let u = d.id && usuario(d.id);
-    const campos = { nome: d.nome.trim(), perfil: PERFIS[d.perfil] ? d.perfil : 'atendente', pin: String(d.pin), comissaoVendaPct: Number(d.comissaoVendaPct) || 0, comissaoServicoPct: Number(d.comissaoServicoPct) || 0, ativo: d.ativo !== false };
+    const campos = { nome: d.nome.trim(), perfil: PERFIS[d.perfil] ? d.perfil : 'atendente', pin: String(d.pin), comissaoVendaPct: Number(d.comissaoVendaPct) || 0, comissaoServicoPct: Number(d.comissaoServicoPct) || 0, comissaoOSPct: Number(d.comissaoOSPct) || 0, metaOS: Math.max(0, Math.round(Number(d.metaOS) || 0)), ativo: d.ativo !== false };
     if (u && u.perfil === 'adm' && campos.perfil !== 'adm' && S.usuarios.filter(x => x.perfil === 'adm').length === 1) erro('O sistema precisa de pelo menos um dono (ADM).');
     if (u) Object.assign(u, campos); else { u = Object.assign({ id: uid('us') }, campos); S.usuarios.push(u); }
     mudou(); return u;
@@ -1111,7 +1157,7 @@ window.DB = (function () {
     MODELOS, modelosConhecidos, marcaDoModelo,
     giro30, reservada, disponivel, pecasCompativeis, itemEstoque, nomeItem, movimentosItem, abaixoMinimo, listaCotacao, textoCotacao,
     salvarPeca, salvarAcessorio, entradaMercadoria, ajustarEstoque, salvarFornecedor, indicadoresFornecedor, RMA_ST, abrirRMA, moverRMA,
-    OS_ST, OS_ABERTAS, DEFEITOS, CHECK_ENTRADA, ACESS_DEIXADOS, osAbertas, ultimaEntrada, desdeStatus, valorOS, maoDeObraOS, custoPecasOS,
+    OS_ST, OS_ABERTAS, DEFEITOS, RISCOS, confirmarTermoPapel, registrarRiscoOcorrido, CHECK_ENTRADA, ACESS_DEIXADOS, osAbertas, ultimaEntrada, desdeStatus, valorOS, maoDeObraOS, custoPecasOS,
     abrirOS, editarOS, salvarOrcamento, enviarOrcamento, aprovar, recusar, osPorToken, moverOS, osComPecaDisponivel, historicoIMEI, CANAIS,
     osPorAcompanhar, buscarAcompanhamento, bloqueioAcompanhar, linkAcompanhar, osAcompanhavel,
     marcarEventosLidos, MSG_PADRAO, MSG_NOMES, msgOS, whatsOS, linkAprovacao,
